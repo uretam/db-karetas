@@ -33,7 +33,9 @@ La regla principal es `SUM(DETALLEVENTA.CANTIDAD * DETALLEVENTA.PRECIO)` por eve
 
 La demostración se ejecutó en Oracle Free 23 con la base original: **56 eventos, 52 CERRADO y 4 OBSERVADO**. El evento **400** cerró con **47 entradas y $43.500.000**, distribuidos en tres categorías. El evento **300** quedó observado por no tener boletos; el **100**, por no tener ventas. La ejecución masiva repetida no duplicó filas. La prueba de cantidad negativa fue rechazada con `ORA-20020`; una actualización válida invalidó el cierre y dejó una auditoría que desapareció al revertir la prueba. Los ocho objetos PL/SQL quedaron `VALID`.
 
-- [Informe final](docs/Informe_Final_Evaluacion_2.md)
+- [Informe final en PDF](docs/Informe_Final_Evaluacion_2.pdf)
+- [Informe final editable en Word](docs/Informe_Final_Evaluacion_2.docx)
+- [Informe en Markdown con código completo](docs/Informe_Final_Evaluacion_2.md)
 - [Guía de presentación](docs/Guia_Presentacion.md)
 
 **Antes de entregar:** completar nombres, sección, docente y fecha en el informe. El informe incluye el código en anexos y está alineado con la pauta; ambos integrantes deben poder explicar cada objeto y ejecutar los tres casos principales.
