@@ -38,4 +38,4 @@ La demostración se ejecutó en Oracle Free 23 con la base original: **56 evento
 - [Informe en Markdown con código completo](docs/Informe_Final_Evaluacion_2.md)
 - [Guía de presentación](docs/Guia_Presentacion.md)
 
-**Antes de entregar:** completar nombres, sección, docente y fecha en el informe. El informe incluye el código en anexos y está alineado con la pauta; ambos integrantes deben poder explicar cada objeto y ejecutar los tres casos principales.
+La portada del informe indica Maximiliano Ureta y Francisco Ramirez, sección 004D, docente Marco Japke y entrega el 20 de octubre de 2026. El informe incluye el código en anexos y está alineado con la pauta; ambos integrantes deben poder explicar cada objeto y ejecutar los tres casos principales.

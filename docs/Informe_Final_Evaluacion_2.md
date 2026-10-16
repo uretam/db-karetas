@@ -3,10 +3,10 @@
 ## Cierre comercial de eventos en Karetas
 
 **Asignatura:** BDY1103 — Taller de Base de Datos  
-**Integrantes:** [Nombre y apellido integrante 1], [Nombre y apellido integrante 2]  
-**Sección:** [Completar]  
-**Docente:** [Completar]  
-**Fecha de entrega:** [Completar]
+**Integrantes:** Maximiliano Ureta, Francisco Ramirez  
+**Sección:** 004D  
+**Docente:** Marco Japke  
+**Fecha de entrega:** 20 de octubre de 2026
 
 ## 1. Introducción
 
