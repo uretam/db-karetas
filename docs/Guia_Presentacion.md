@@ -1,95 +1,106 @@
-# Guía de presentación — Evaluación Parcial 2
+# Guía para presentar Karetas — Evaluación Parcial 2
 
-**Proyecto:** cierre comercial de eventos de Karetas. **Presentan:** dos integrantes. La pauta evalúa individualmente, así que los dos deben poder responder las preguntas de todas las secciones, aunque se repartan las intervenciones. Ajusten el tiempo al límite que indique el docente; estas seis diapositivas son una secuencia para ensayar.
+**Tema:** cierre comercial de eventos. **Presentan:** dos integrantes. La pauta evalúa **individualmente**: ambos deben poder explicar el problema, los procedimientos y funciones, el package, los triggers y la conclusión, aunque se repartan el relato. Ensayen estas seis diapositivas con sus propias palabras.
 
-## Diapositiva 1. Problema y relevancia
+## Diapositiva 1 — El problema
 
-**En pantalla:** `EVENTO + BOLETO + DETALLEVENTA → cierre por evento`, y una frase: «¿Qué eventos terminaron y cuáles tienen ventas revisables?».
+**En pantalla:** `Ventas dispersas → cierre por evento → CERRADO / OBSERVADO`. Una sola frase: «¿Qué eventos terminados tienen sus ventas revisadas y cuáles requieren atención?».
 
-**Integrante A:** «Karetas registra eventos, boletos y ventas en tablas separadas. Después de un evento, una persona necesita conocer cuántas entradas se vendieron, cuánto dinero quedó registrado y si existen datos suficientes para cerrar su registro comercial. Repetir consultas manuales para cada evento consume tiempo y puede dejar eventos sin revisar».
+**Integrante A:** «Karetas guarda eventos, boletos y ventas en varias tablas. Después de un evento, la empresa necesita conocer cuántas entradas vendió y cuánto dinero quedó registrado. Revisar cada evento manualmente puede dejar casos pendientes o producir resultados inconsistentes».
 
-**Integrante B:** «Nuestro sistema procesa eventos terminados y deja un resultado guardado: **CERRADO** cuando se pudo consolidar la venta, u **OBSERVADO** cuando falta información que requiere revisión. El impacto esperado es una revisión uniforme, trazable y repetible. En la base entregada hay 56 eventos pasados y 52 con ventas; también hay eventos sin ventas o sin boletos, por lo que podemos mostrar ambos resultados».
+**Integrante B:** «Proponemos un cierre comercial: el sistema reúne los detalles vendidos, guarda un resumen y un desglose por categoría, y deja el evento `CERRADO` u `OBSERVADO` con un motivo. En los datos entregados hay 56 eventos pasados: 52 con ventas y cuatro sin ellas. El resultado permite saber cuáles fueron procesados y cuáles necesitan revisión».
 
-**Idea que deben dominar:** se consolidan registros comerciales disponibles. El cierre no certifica pagos bancarios ni asistencia, porque la base no contiene esos datos.
+**Idea clave:** se revisan los registros comerciales disponibles. Este cierre no certifica pagos bancarios ni asistencia del público.
 
-## Diapositiva 2. Qué hace el proceso
+## Diapositiva 2 — Un caso que explica para qué sirve
 
-**En pantalla:** un flujo de cinco cajas: `Evento terminado → Validar → Consolidar ventas por categoría → Guardar detalle y estado → Consultar cierre`.
+**En pantalla:** una tabla simple del festival de prueba, evento `9000`:
 
-**Integrante B:** «El usuario solicita cerrar un evento. Primero verificamos que exista y que su fecha ya haya pasado. Luego examinamos sus boletos y detalles de venta, calculamos entradas e importes por categoría y guardamos el encabezado, el detalle y el estado. La ejecución para todos los eventos pendientes aplica el mismo proceso a cada evento».
+| Categoría | Ventas | Entradas | Importe |
+|---|---:|---:|---:|
+| VIP | 50 | 500 | $15.000.000 |
+| Platea A | 30 | 300 | $6.000.000 |
+| Platea B | 20 | 200 | $2.000.000 |
+| **Total** | **100** | **1.000** | **$23.000.000** |
 
-**Integrante A:** «Por ejemplo, el evento **400** tiene **47 entradas vendidas** por **$43.500.000**: VIP 14/$27.000.000, Platea A 12/$9.500.000 y Platea B 21/$7.000.000. Es un caso para mostrar el detalle y el total. El evento **300** no tiene boletos y debe quedar **OBSERVADO** con ese motivo; el **100** tiene boletos, pero no ventas, y también debe quedar observado. Reprocesar un evento actualiza su resultado, sin duplicar filas».
+**Integrante B:** «Este festival ficticio tiene capacidad para 2.500 personas. Cargamos 100 ventas de 10 entradas cada una. El proceso calcula 1.000 entradas y $23 millones y guarda el detalle por las tres categorías. Es un ejemplo de volumen que podemos comprobar, no una cifra puesta manualmente en el cierre».
 
-**Límite del cálculo:** el importe por evento sale de `DETALLEVENTA.cantidad × DETALLEVENTA.precio`, relacionado con `BOLETO` y `EVENTO`. Algunas ventas incluyen varios eventos; por eso no se asigna `VENTA.cobro_extra` al total de un solo evento.
+**Integrante A:** «El proceso también toma decisiones: el evento 300 queda `OBSERVADO` porque no tiene boletos; el 100 tiene boletos, pero no ventas, así que queda observado con otro motivo. Cuando se vuelve a procesar un evento, el cierre se actualiza sin duplicarse».
 
-## Diapositiva 3. Procedimientos, funciones y cursores
+**Flujo para explicar señalando la pantalla:** `Solicitar cierre → validar evento → calcular ventas → guardar detalle y estado → consultar resultado`.
 
-**En pantalla:** una tabla pequeña de responsabilidades, con un ejemplo de llamada y un resultado; el código completo queda en el anexo del informe.
+## Diapositiva 3 — Procedimientos, funciones y cursores
 
-**Integrante A:** «`SP_CERRAR_EVENTO(p_id_evento)` recibe un ID de evento, valida y escribe el resultado. `SP_CERRAR_PENDIENTES`, sin parámetros, recorre los eventos terminados pendientes para procesar muchos en una ejecución. Son procedimientos porque ejecutan tareas y modifican varias tablas. Un cursor recorre esos eventos; otro recorre las categorías del evento para generar el desglose».
+**En pantalla:** `Procedimiento = hace una tarea` · `Función = devuelve un valor` · `Cursor = recorre filas`.
 
-**Integrante B:** «`FN_TOTAL_VENDIDO(p_id_evento)` y `FN_MONTO_VENTAS(p_id_evento)` calculan valores reutilizables. `FN_CANTIDAD_PENDIENTES`, sin parámetros, cuenta los eventos pendientes. Una función devuelve un valor y puede utilizarse en un `SELECT` y desde PL/SQL. El procedimiento se invoca desde un bloque PL/SQL o con `CALL`; no se usa como expresión de una consulta. `scripts/04_wrappers.sql` muestra también las versiones independientes de estos objetos».
+**Integrante A:** «`SP_CERRAR_EVENTO(id)` recibe un evento, valida que terminó y guarda el cierre. `SP_CERRAR_PENDIENTES`, sin parámetros, procesa muchos eventos en una ejecución. Usa un cursor que entrega los eventos pendientes uno a uno; el cierre individual usa otro cursor para guardar el detalle de cada categoría con ventas. Son procedimientos porque ejecutan y guardan el proceso completo».
 
-**Dos líneas de código legibles para proyectar:**
+**Integrante B:** «`FN_TOTAL_VENDIDO(id)` y `FN_MONTO_VENTAS(id)` devuelven cantidad e importe de un evento. `FN_CANTIDAD_PENDIENTES`, sin parámetros, devuelve cuántos eventos quedan por procesar. Usamos funciones porque esos números se necesitan tanto dentro del cierre como en consultas `SELECT`. Para sumar importes usamos `SUM`; el cursor se reserva para hacer una acción por cada evento o categoría».
 
-```sql
-BEGIN pkg_cierre_eventos.sp_cerrar_evento(400); END;
-/
-SELECT pkg_cierre_eventos.fn_monto_ventas(400) FROM dual;
+**Fragmento 1 que conviene mostrar:** en `scripts/02_package.sql`, las tres líneas del `FOR r IN c_pendientes LOOP ... sp_cerrar_evento(r.id_evento) ... END LOOP;`. Señalen que cada fila del cursor llama al mismo procedimiento individual.
+
+**Fragmento 2 que conviene mostrar:** en el mismo archivo, `FN_MONTO_VENTAS`: el `SUM(d.cantidad * d.precio)`, la relación `DETALLEVENTA → BOLETO` y `RETURN v_monto`. Si el profesor pide ver su uso desde SQL, ejecuten `SELECT pkg_cierre_eventos.fn_monto_ventas(400) FROM dual;` sobre los datos originales.
+
+## Diapositiva 4 — Por qué usamos un package
+
+**En pantalla:**
+
+```text
+PKG_CIERRE_EVENTOS
+├─ Público: cerrar un evento, cerrar pendientes, consultar totales
+└─ Privado: validar evento y recorrer eventos/categorías
 ```
 
-**Pregunta útil:** «¿Por qué cursor si `SUM` puede sumar ventas?». **Respuesta:** «Usamos `SUM` para cálculos agregados simples; el cursor sirve cuando hay que ejecutar una operación por cada evento o construir una fila de detalle por categoría».
+**Integrante B:** «La especificación del package declara lo que pueden llamar otros programas: dos procedimientos y tres funciones. El cuerpo contiene su código y los elementos privados, como `p_validar_evento` y los cursores. Esto deja una entrada clara para el cierre».
 
-## Diapositiva 4. Package
+**Integrante A:** «El proceso masivo llama al mismo cierre individual, por eso no repetimos las reglas. La ventaja es mantener juntas las operaciones relacionadas; el cuidado es volver a probar las demás operaciones cuando cambiamos una regla compartida».
 
-**En pantalla:** `PKG_CIERRE_EVENTOS` con dos zonas: **especificación pública** (operaciones que invoca el usuario) y **cuerpo** (implementación y rutinas privadas).
+**Aclaración si preguntan por “constructores”:** en esta pauta se refiere a componentes públicos y privados del package. Las funciones de solo lectura se pueden usar en `SELECT`; los procedimientos se ejecutan desde PL/SQL o mediante el cliente SQL.
 
-**Integrante B:** «`PKG_CIERRE_EVENTOS` reúne el cierre individual, el cierre masivo y las funciones de consulta. Su especificación define qué operaciones puede usar otro programa. En el cuerpo se implementan esas operaciones y se dejan privados `p_validar_evento` y los cursores internos».
+## Diapositiva 5 — Por qué usamos triggers
 
-**Integrante A:** «Así ambos procedimientos aplican las mismas reglas de cierre y los cálculos pueden reutilizarse. La ventaja es tener una interfaz clara y mantener una sola implementación. La dificultad es que modificar una regla compartida exige revisar y volver a probar las operaciones que la usan».
+**En pantalla:** `Por fila: validar y avisar que un cierre quedó desactualizado` · `Por sentencia: registrar la operación`.
 
-**Para recordar:** un package es el contenedor; los procedimientos hacen tareas; las funciones entregan valores; los cursores permiten recorrer filas dentro del procesamiento.
+**Integrante A:** «`TRG_DETALLEVENTA_FILA` se ejecuta por cada fila insertada, modificada o eliminada. Si se inserta o modifica, exige cantidad entera positiva y precio positivo. Si cambian detalles de un evento ya cerrado, lo marca `OBSERVADO` para que se recalcule. Este trigger puede usar `:NEW` y `:OLD`, según la operación».
 
-## Diapositiva 5. Triggers
+**Integrante B:** «`TRG_DETALLEVENTA_AUDITORIA` se ejecuta una vez por instrucción SQL sobre `DETALLEVENTA`, aunque afecte muchas filas. Registra la operación, el usuario y el momento. Sirve para saber que hubo un cambio. No guarda los valores de cada fila, porque es un trigger por sentencia».
 
-**En pantalla:** dos columnas: `Por fila → validar cantidad y precio` y `Por sentencia → registrar operación`.
+**Fragmento 3 que conviene mostrar:** en `scripts/03_triggers.sql`, dos recortes breves uno al lado del otro: la condición `:NEW.cantidad <= 0 OR :NEW.precio <= 0` con `RAISE_APPLICATION_ERROR`, y el `INSERT INTO auditoria_detalle_venta` del trigger por sentencia. Debajo pongan «por fila» y «por sentencia»; no proyecten el archivo completo.
 
-**Integrante A:** «`TRG_DETALLEVENTA_FILA` se activa por cada fila insertada, modificada o eliminada en `DETALLEVENTA`. Ante inserciones y modificaciones rechaza cantidades o precios no positivos. Si ya hay un cierre del evento, lo marca `OBSERVADO` con el motivo `Ventas modificadas; reprocesar cierre`, porque el resumen guardado pudo quedar desactualizado. Aquí sí se pueden consultar `:NEW` y `:OLD`».
+**Idea clave:** si una venta cambia, el cierre guardado puede quedar viejo. El trigger lo señala; el procedimiento de cierre vuelve a calcularlo cuando se ejecuta.
 
-**Integrante B:** «`TRG_DETALLEVENTA_AUDITORIA` registra usuario, fecha y tipo de operación realizada sobre la tabla. Se ejecuta una vez por sentencia SQL, aunque afecte varias filas. No puede leer `:NEW` o `:OLD` de cada fila. Su ventaja es dejar trazabilidad automática; su costo es agregar trabajo a las operaciones sobre la tabla, así que debe mantenerse pequeño».
+## Diapositiva 6 — Demostración breve y conclusión
 
-**Aclaración para preguntas:** una operación rechazada se revierte junto con los cambios y su auditoría transaccional. Una venta modificada después de un cierre lo deja `OBSERVADO` hasta que se vuelva a procesar. El cierre no es una conciliación bancaria.
+**En pantalla:** tres resultados grandes, sin mostrar los scripts completos.
 
-## Diapositiva 6. Demostración y conclusión
+1. **Integrante B — volumen:** mostrar la salida de `scripts/06_caso_masivo.sql`: `100 ventas`, `1000 entradas`, `$23.000.000`, `3 categorías`, estado `CERRADO`. El script crea este caso de prueba y lo revierte al terminar.
+2. **Integrante A — revisión:** mostrar desde `scripts/05_demo.sql` el evento 300 `OBSERVADO` por falta de boletos y el 100 `OBSERVADO` por falta de ventas. Señalar que ambos tienen motivo distinto.
+3. **Ambos — triggers:** mostrar el rechazo `ORA-20020` a una cantidad negativa y, para una operación válida, el cambio a `OBSERVADO` junto con una fila de auditoría. Esa modificación de prueba se revierte.
 
-**En pantalla:** tres pasos, cada uno con una consulta de resultado. El código está en `scripts/01_schema.sql` a `scripts/04_wrappers.sql`; la demostración está en `scripts/05_demo.sql`. Ejecútenla desde una copia de prueba de la base y muestren la salida, sin proyectar páginas completas de código.
+**Integrante A, conclusión:** «El procedimiento convierte ventas dispersas en un cierre por evento, con cantidades, importes y un estado que indica si hace falta revisar algo. Los cursores procesan eventos y categorías; las funciones entregan los cálculos».
 
-1. **Integrante B — caso normal:** ejecutar el cierre individual del evento **400** y consultar su estado, sus **47 entradas**, sus **$43.500.000** y sus tres categorías. Explicar de dónde sale cada cifra.
-2. **Integrante A — caso observado:** ejecutar el cierre del evento **300** y mostrar `OBSERVADO` con motivo «sin boletos». Si el tiempo alcanza, mostrar también el evento **100**, con boletos y sin ventas.
-3. **Integrante A — control automático:** intentar insertar o actualizar un `DETALLEVENTA` con cantidad o precio no positivo dentro de una transacción de prueba. Mostrar el error del trigger. **Integrante B:** mostrar una operación válida y la fila de auditoría; si afecta un cierre anterior, mostrar su estado `OBSERVADO` y luego reprocesarlo. Revertir o limpiar los datos de prueba.
+**Integrante B, conclusión:** «El package organiza las operaciones públicas y privadas, mientras los triggers validan cambios y registran actividad. Así Karetas puede repetir el cierre y detectar cuándo un resultado necesita actualizarse».
 
-**Si el docente pide procesamiento masivo:** ejecutar el procedimiento sin parámetros sobre una base recién preparada o consultar sus resultados ya generados. Explicar que el cursor recorre eventos terminados pendientes y llama al cierre individual, por lo que aplica las mismas reglas.
+## Qué mostrar del código y qué dejar fuera de las diapositivas
 
-**Integrante A, cierre:** «El proyecto convierte los datos de ventas de Karetas en un resultado por evento, con detalle, estado y motivo de revisión. Los procedimientos coordinan el trabajo y las funciones entregan los cálculos».
+**Mostrar solo tres fragmentos:** (1) el bucle del cursor que llama al cierre individual; (2) el cálculo de `FN_MONTO_VENTAS`; (3) la comparación corta de los dos triggers. El diagrama del package se explica sin más código.
 
-**Integrante B, cierre:** «El package organiza esas operaciones; los cursores recorren los eventos y categorías; los triggers validan datos y registran cambios. Una siguiente etapa podría permitir revisar observaciones y registrar la decisión de un responsable».
+**Dejar en el informe y el repositorio:** el DDL de tablas nuevas, la lógica para repetir la instalación, las comprobaciones automáticas, las consultas largas y los bloques de limpieza. Son necesarios para ejecutar y verificar el proyecto, pero quitarían tiempo a la explicación del problema y de las decisiones. Si el profesor pide verlos, abran los archivos correspondientes.
 
-## Preguntas que deben poder responder ambos
+## Preguntas para ensayar entre los dos
 
-| Pregunta | Respuesta breve |
+| Pregunta | Respuesta en lenguaje simple |
 |---|---|
-| ¿Qué significa «cerrar»? | Consolidar las ventas registradas de un evento terminado y guardar su estado y detalle. No significa cobrar ni conciliar con un banco. |
-| ¿Qué recibe y qué produce el procedimiento individual? | Recibe el ID del evento; valida, calcula y guarda el cierre o la observación. |
-| ¿Qué hace el procedimiento sin parámetros? | Recorre eventos terminados pendientes y ejecuta el proceso individual para cada uno. |
-| ¿Por qué hay funciones? | Para reutilizar cálculos como entradas e importe vendido; pueden probarse con un `SELECT`. |
-| ¿Por qué hay cursores? | Para procesar una fila de evento o categoría a la vez cuando se necesita una acción individual. |
-| ¿Qué va en la especificación del package? | Las operaciones públicas; el cuerpo contiene su código y las rutinas privadas. |
-| ¿Cuál es la diferencia entre ambos triggers? | El trigger por fila inspecciona los valores de cada detalle; el de sentencia registra una operación por instrucción SQL. |
-| ¿Por qué el evento 300 queda observado? | No tiene boletos configurados, por lo que falta información para producir un cierre comercial completo. |
-| ¿Qué ocurre si se ejecuta dos veces? | El cierre se actualiza según la regla definida y no se duplican encabezados o detalles. |
-| ¿Qué pasa si se cambia una venta después del cierre? | El trigger marca el cierre `OBSERVADO` con motivo de reproceso; al ejecutar el procedimiento de nuevo se recalculan los importes. |
-| ¿Por qué el procedimiento no hace `COMMIT`? | La aplicación o el bloque que lo llama controla la transacción completa; puede confirmar o revertir según el resultado. |
-| ¿Por qué excluyen `cobro_extra`? | Una venta puede incluir boletos de distintos eventos y el esquema no define cómo repartir ese cargo. |
-| ¿Se puede saber qué reserva se pagó? | No de forma confiable: la base no vincula cada reserva con una venta. |
+| ¿Por qué hace falta este proceso y no una sola consulta? | Una consulta da un número en ese momento. El cierre guarda resultado, detalle, estado, fecha y motivo para saber qué eventos fueron revisados. |
+| ¿Qué significa `OBSERVADO`? | El evento se procesó, pero falta información o cambió una venta; una persona debe revisarlo o volver a ejecutar el cierre. |
+| ¿Qué pasa si se ejecuta dos veces? | Si no existe un cierre, se inserta; si ya existe, se actualiza. El detalle se reemplaza. No se duplican filas. |
+| ¿Por qué un cursor? | Para pasar por cada evento pendiente y luego por cada categoría vendida, aplicando una acción a cada fila. |
+| ¿Para qué sirve una función? | Calcula y devuelve un valor que se puede reutilizar en el proceso y en un `SELECT`. |
+| ¿Qué es público y privado en el package? | Público es lo que otros programas pueden llamar; privado son pasos internos como validar y recorrer datos. |
+| ¿Por qué dos triggers? | Uno ve los datos de cada fila y puede rechazarlos; el otro anota una operación una sola vez. |
+| ¿Por qué el evento 100 queda observado? | Tiene boletos, pero no detalles de venta que consolidar. No afirmamos que sea un error o una pérdida. |
+| ¿De dónde salen los $23 millones? | VIP: $15 millones; Platea A: $6 millones; Platea B: $2 millones. Se suma cantidad por precio de cada detalle. |
+| ¿Incluyen `COBRO_EXTRA`? | No: una venta puede incluir eventos distintos y la base no define cómo repartir ese cargo. |
+| ¿El cierre confirma pagos? | No. Resume ventas registradas; la base no contiene pagos bancarios ni vincula cada reserva con una venta. |
 
-**Ensayo obligatorio:** cada integrante debe poder abrir un script del proyecto y señalar dónde se valida, dónde se calcula y dónde se guarda el resultado. Ensayen los tres casos sin leer esta guía en voz alta.
+**Ensayo final:** que cada integrante explique el caso de 100 ventas, señale los tres fragmentos y responda por qué cada objeto PL/SQL ayuda al cierre. La presentación se califica individualmente.

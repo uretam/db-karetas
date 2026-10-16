@@ -54,7 +54,7 @@ BEGIN
     (id_auditoria, operacion, usuario_bd, fecha_accion)
   VALUES
     (seq_auditoria_detalle_venta.NEXTVAL, v_operacion,
-     SYS_CONTEXT('USERENV','SESSION_USER'), SYSTIMESTAMP);
+     USER, SYSTIMESTAMP);
 END;
 /
 

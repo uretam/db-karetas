@@ -82,6 +82,7 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
     v_total NUMBER;
     v_monto NUMBER;
     v_categorias NUMBER := 0;
+    v_ya_existe NUMBER;
     v_estado VARCHAR2(12);
     v_motivo VARCHAR2(200);
   BEGIN
@@ -106,22 +107,27 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
       v_estado := 'CERRADO'; v_motivo := NULL;
     END IF;
 
-    -- Repetir el cierre actualiza el resultado, sin duplicar la cabecera.
-    MERGE INTO cierre_evento c
-    USING (SELECT p_id_evento id_evento FROM dual) src
-       ON (c.id_evento = src.id_evento)
-     WHEN MATCHED THEN UPDATE SET
-       c.estado = v_estado,
-       c.total_vendido = v_total,
-       c.monto_ventas = v_monto,
-       c.motivo = v_motivo,
-       c.fecha_proceso = SYSTIMESTAMP,
-       c.usuario_proceso = SYS_CONTEXT('USERENV','SESSION_USER')
-     WHEN NOT MATCHED THEN INSERT
-       (id_evento, estado, total_vendido, monto_ventas, total_categorias,
-        motivo, fecha_proceso, usuario_proceso)
-       VALUES (p_id_evento, v_estado, v_total, v_monto, 0,
-               v_motivo, SYSTIMESTAMP, SYS_CONTEXT('USERENV','SESSION_USER'));
+    -- Si existe un cierre anterior, se actualiza; si no, se crea uno nuevo.
+    -- Asi repetir el procedimiento no duplica la cabecera.
+    SELECT COUNT(*) INTO v_ya_existe FROM cierre_evento
+     WHERE id_evento = p_id_evento;
+    IF v_ya_existe = 0 THEN
+      INSERT INTO cierre_evento
+        (id_evento, estado, total_vendido, monto_ventas, total_categorias,
+         motivo, fecha_proceso, usuario_proceso)
+      VALUES
+        (p_id_evento, v_estado, v_total, v_monto, 0,
+         v_motivo, SYSTIMESTAMP, USER);
+    ELSE
+      UPDATE cierre_evento
+         SET estado = v_estado,
+             total_vendido = v_total,
+             monto_ventas = v_monto,
+             motivo = v_motivo,
+             fecha_proceso = SYSTIMESTAMP,
+             usuario_proceso = USER
+       WHERE id_evento = p_id_evento;
+    END IF;
 
     DELETE FROM cierre_categoria WHERE id_evento = p_id_evento;
     FOR r IN c_categorias(p_id_evento) LOOP

@@ -106,7 +106,11 @@ SQL
     start_database
     run_file 05_demo.sql
     ;;
+  masivo)
+    start_database
+    run_file 06_caso_masivo.sql
+    ;;
   start) start_database ;;
   stop) docker stop "$container_name" >/dev/null ;;
-  *) echo 'Uso: bash scripts/run_local.sh {install|demo|start|stop}' >&2; exit 2 ;;
+  *) echo 'Uso: bash scripts/run_local.sh {install|demo|masivo|start|stop}' >&2; exit 2 ;;
 esac

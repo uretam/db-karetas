@@ -74,9 +74,20 @@ Un usuario solicita cerrar un evento o procesar todos los pendientes. El sistema
 
 Una ausencia de ventas no se interpreta automáticamente como pérdida o error; se deja para revisión. El trigger impide insertar o modificar nuevos detalles con cantidades o precios no positivos, mientras el cierre puede señalar datos inválidos que ya existieran antes de instalarlo.
 
-Cuando cambie un detalle de venta de un evento ya procesado, el cierre anterior se marcará para revisión. El siguiente procesamiento recalculará los resultados. La clave del evento en `CIERRE_EVENTO` y la clave conjunta de evento y categoría en `CIERRE_CATEGORIA` permiten actualizar los registros y evitar duplicados.
+Cuando cambie un detalle de venta de un evento ya procesado, el cierre anterior se marcará para revisión. El siguiente procesamiento recalculará los resultados. La clave del evento en `CIERRE_EVENTO` y la clave conjunta de evento y categoría en `CIERRE_CATEGORIA` permiten evitar duplicados. El procedimiento comprueba si ya existe un cierre: lo inserta por primera vez o actualiza sus datos si se vuelve a procesar. Sustituye el desglose por categoría dentro de la misma transacción.
 
 **Caso real para explicar el flujo:** el evento 400 tiene 47 entradas vendidas por $43.500.000. El desglose observado en los datos de origen es VIP: 14 entradas y $27.000.000; Platea A: 12 y $9.500.000; Platea B: 21 y $7.000.000. Las cantidades suman 47 y los importes $43.500.000. El evento 300 ilustra el caso observado por ausencia de boletos; el evento 100 tiene boletos, pero carece de ventas registradas.
+
+**Caso didáctico de mayor volumen:** el sexto script crea temporalmente el evento 9000, “Festival Karetas”, con 100 ventas de diez entradas cada una. El cierre reúne 100 detalles y guarda 1.000 entradas vendidas por $23.000.000 en tres categorías:
+
+| Categoría | Ventas | Entradas | Importe registrado |
+|---|---:|---:|---:|
+| VIP | 50 | 500 | $15.000.000 |
+| Platea A | 30 | 300 | $6.000.000 |
+| Platea B | 20 | 200 | $2.000.000 |
+| **Total** | **100** | **1.000** | **$23.000.000** |
+
+El ejemplo muestra para qué sirve el cierre cuando hay muchas operaciones: entrega un único resultado por evento y un desglose comprobable, sin hacer cuentas manuales venta por venta. El script revierte todo el festival y sus ventas al terminar, de modo que los 56 eventos originales permanecen como estaban.
 
 ![Flujo del cierre comercial y reproceso](diagramas/flujo_cierre.png)
 
@@ -125,6 +136,8 @@ La demostración se ejecutó en Oracle con estos resultados:
 
 La función sin parámetros `FN_PENDIENTES` devuelve cuatro después del proceso masivo, porque los cuatro eventos observados siguen requiriendo revisión. Al volver a procesarlos, se actualiza su resultado sin agregar otra fila por evento.
 
+El archivo [`scripts/06_caso_masivo.sql`](../scripts/06_caso_masivo.sql) agrega una prueba didáctica con 100 ventas y 100 líneas de detalle para el evento temporal 9000. El procedimiento lo cerró con **1.000 entradas, $23.000.000 y tres categorías**; las cantidades e importes del resumen coincidieron con los detalles de origen y con `CIERRE_CATEGORIA`. El script confirmó que el `ROLLBACK TO` retiró el evento, sus ventas y el cierre de prueba. Este caso demuestra que el mismo procedimiento individual sirve cuando el volumen de ventas aumenta; el lote de 56 eventos se demuestra por separado en `05_demo.sql`.
+
 ## 4. Package
 
 ### 4.1. Definición y características
@@ -151,7 +164,7 @@ Un **trigger** ejecuta automáticamente código PL/SQL cuando ocurre una operaci
 
 El trigger por fila sobre `DETALLEVENTA` comprueba que la cantidad nueva sea entera y positiva y que el precio nuevo sea positivo en inserciones y actualizaciones. Cuando un detalle cambia o se elimina, señala que el cierre ya guardado para su evento debe revisarse y procesarse nuevamente. El trigger por sentencia guarda en `AUDITORIA_DETALLE_VENTA` el tipo de operación, usuario y momento. No pretende identificar cada fila afectada: esa tabla documenta una operación SQL por sentencia, incluso cuando afecta cero filas. El registro de auditoría participa en la misma transacción y se revierte si la operación se revierte.
 
-La validación del detalle se hace por fila porque cada cantidad y precio puede ser distinto. La auditoría se hace por sentencia porque interesa registrar que ocurrió una operación, sin duplicar una entrada por cada línea de venta. El cierre completo sigue siendo una ejecución explícita del procedimiento; no se recalcula automáticamente después de cada cambio.
+La validación del detalle se hace por fila porque cada cantidad y precio puede ser distinto. La auditoría se hace por sentencia porque interesa registrar que ocurrió una operación, sin duplicar una entrada por cada línea de venta. En el caso didáctico de `06_caso_masivo.sql`, la inserción de cien detalles es una sola sentencia: la validación se aplica a cada una de sus cien filas y el trigger de auditoría se activa una vez. El cierre completo sigue siendo una ejecución explícita del procedimiento; no se recalcula automáticamente después de cada cambio.
 
 | Ventaja | Límite que se debe comprender |
 |---|---|
@@ -165,7 +178,7 @@ Los triggers están en [`scripts/03_triggers.sql`](../scripts/03_triggers.sql). 
 
 La propuesta responde a una pregunta concreta para Karetas: **¿qué eventos finalizados tienen sus registros comerciales procesados y cuáles necesitan revisión?** Los procedimientos ejecutan el cierre individual o masivo; las funciones entregan cálculos reutilizables; los cursores recorren eventos y categorías; el package organiza la interfaz pública y los pasos internos; y los triggers cuidan la integridad de nuevos detalles y registran operaciones.
 
-El impacto esperado es disponer de un resultado persistente, reproducible y explicable por evento, en lugar de reconstruir manualmente los importes cada vez. El desglose por categoría permite comprobar el total y el estado `OBSERVADO` muestra dónde se requiere intervención. La ejecución idempotente permite reprocesar luego de corregir los datos.
+El impacto esperado es disponer de un resultado persistente, reproducible y explicable por evento, en lugar de reconstruir manualmente los importes cada vez. El caso de cien ventas y mil entradas muestra cómo se consolida un volumen mayor en un cierre verificable. El desglose por categoría permite comprobar el total y el estado `OBSERVADO` muestra dónde se requiere intervención. La ejecución idempotente permite reprocesar luego de corregir los datos.
 
 Como mejoras futuras se podrían agregar un flujo de revisión con responsables, una regla explícita para repartir `COBRO_EXTRA` cuando una venta incluya varios eventos y una relación formal entre reservas y ventas si Karetas necesita estudiar conversiones. Esas ampliaciones requerirían decisiones de negocio y cambios de modelo que exceden el cierre implementado aquí.
 
@@ -179,6 +192,7 @@ Los siguientes archivos son parte íntegra de la entrega y contienen el código 
 4. [`scripts/03_triggers.sql`](../scripts/03_triggers.sql): triggers por fila y por sentencia.
 5. [`scripts/04_wrappers.sql`](../scripts/04_wrappers.sql): procedimientos y funciones independientes de demostración.
 6. [`scripts/05_demo.sql`](../scripts/05_demo.sql): escenarios y consultas de comprobación.
+7. [`scripts/06_caso_masivo.sql`](../scripts/06_caso_masivo.sql): caso temporal de 100 ventas y verificación de reversión.
 
 ### A.01. 01_schema.sql
 
@@ -328,6 +342,7 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
     v_total NUMBER;
     v_monto NUMBER;
     v_categorias NUMBER := 0;
+    v_ya_existe NUMBER;
     v_estado VARCHAR2(12);
     v_motivo VARCHAR2(200);
   BEGIN
@@ -352,22 +367,27 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
       v_estado := 'CERRADO'; v_motivo := NULL;
     END IF;
 
-    -- Repetir el cierre actualiza el resultado, sin duplicar la cabecera.
-    MERGE INTO cierre_evento c
-    USING (SELECT p_id_evento id_evento FROM dual) src
-       ON (c.id_evento = src.id_evento)
-     WHEN MATCHED THEN UPDATE SET
-       c.estado = v_estado,
-       c.total_vendido = v_total,
-       c.monto_ventas = v_monto,
-       c.motivo = v_motivo,
-       c.fecha_proceso = SYSTIMESTAMP,
-       c.usuario_proceso = SYS_CONTEXT('USERENV','SESSION_USER')
-     WHEN NOT MATCHED THEN INSERT
-       (id_evento, estado, total_vendido, monto_ventas, total_categorias,
-        motivo, fecha_proceso, usuario_proceso)
-       VALUES (p_id_evento, v_estado, v_total, v_monto, 0,
-               v_motivo, SYSTIMESTAMP, SYS_CONTEXT('USERENV','SESSION_USER'));
+    -- Si existe un cierre anterior, se actualiza; si no, se crea uno nuevo.
+    -- Asi repetir el procedimiento no duplica la cabecera.
+    SELECT COUNT(*) INTO v_ya_existe FROM cierre_evento
+     WHERE id_evento = p_id_evento;
+    IF v_ya_existe = 0 THEN
+      INSERT INTO cierre_evento
+        (id_evento, estado, total_vendido, monto_ventas, total_categorias,
+         motivo, fecha_proceso, usuario_proceso)
+      VALUES
+        (p_id_evento, v_estado, v_total, v_monto, 0,
+         v_motivo, SYSTIMESTAMP, USER);
+    ELSE
+      UPDATE cierre_evento
+         SET estado = v_estado,
+             total_vendido = v_total,
+             monto_ventas = v_monto,
+             motivo = v_motivo,
+             fecha_proceso = SYSTIMESTAMP,
+             usuario_proceso = USER
+       WHERE id_evento = p_id_evento;
+    END IF;
 
     DELETE FROM cierre_categoria WHERE id_evento = p_id_evento;
     FOR r IN c_categorias(p_id_evento) LOOP
@@ -452,7 +472,7 @@ BEGIN
     (id_auditoria, operacion, usuario_bd, fecha_accion)
   VALUES
     (seq_auditoria_detalle_venta.NEXTVAL, v_operacion,
-     SYS_CONTEXT('USERENV','SESSION_USER'), SYSTIMESTAMP);
+     USER, SYSTIMESTAMP);
 END;
 /
 
@@ -627,6 +647,159 @@ SELECT object_type, object_name, status
                        'TRG_DETALLEVENTA_FILA','TRG_DETALLEVENTA_AUDITORIA')
    AND owner = SYS_CONTEXT('USERENV','CURRENT_SCHEMA')
  ORDER BY object_type,object_name;
+```
+
+### A.06. 06_caso_masivo.sql
+
+```sql
+-- Caso didactico: 100 ventas de 10 entradas para un evento con capacidad 2500.
+-- El festival y sus ventas se deshacen al final; no altera la base original.
+-- Ejecutar despues de instalar 01_schema.sql a 04_wrappers.sql.
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SET SERVEROUTPUT ON
+SET SQLBLANKLINES ON
+SET DEFINE OFF
+SET PAGESIZE 100
+SET LINESIZE 180
+COLUMN nombre_evento FORMAT A38
+COLUMN nombre_categoria FORMAT A20
+
+PROMPT Caso masivo: 100 ventas, 1000 entradas, tres categorias
+
+-- IDs reservados solo para esta demostracion. Fallamos si otro trabajo ya los usa.
+DECLARE
+  v_conflictos NUMBER;
+  v_capacidad lugar.capacidad%TYPE;
+  v_categorias NUMBER;
+BEGIN
+  SELECT (SELECT COUNT(*) FROM evento WHERE id_evento = 9000)
+       + (SELECT COUNT(*) FROM boleto WHERE id_boleto BETWEEN 9001 AND 9003)
+       + (SELECT COUNT(*) FROM venta WHERE id_venta BETWEEN 900001 AND 900100)
+       + (SELECT COUNT(*) FROM detalleventa
+           WHERE id_boleto BETWEEN 9001 AND 9003
+              OR id_venta BETWEEN 900001 AND 900100)
+    INTO v_conflictos
+    FROM dual;
+  IF v_conflictos > 0 THEN
+    RAISE_APPLICATION_ERROR(-20096, 'Los IDs de la demostracion ya estan en uso');
+  END IF;
+
+  SELECT capacidad INTO v_capacidad FROM lugar WHERE id_lugar = 500;
+  SELECT COUNT(*) INTO v_categorias
+    FROM categoria_boleto WHERE id_categoria IN (1, 2, 3);
+  IF v_capacidad < 1000 OR v_categorias != 3 THEN
+    RAISE_APPLICATION_ERROR(-20097, 'Falta el lugar o las categorias del caso masivo');
+  END IF;
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    RAISE_APPLICATION_ERROR(-20097, 'Falta el lugar 500 del caso masivo');
+END;
+/
+
+SAVEPOINT caso_masivo;
+
+INSERT INTO evento (id_evento, nombre_evento, fecha, id_lugar)
+VALUES (9000, 'Festival Karetas (demostracion)', DATE '2025-09-20', 500);
+
+INSERT INTO boleto (id_boleto, id_evento, id_categoria, precio)
+VALUES (9001, 9000, 1, 30000);
+INSERT INTO boleto (id_boleto, id_evento, id_categoria, precio)
+VALUES (9002, 9000, 2, 20000);
+INSERT INTO boleto (id_boleto, id_evento, id_categoria, precio)
+VALUES (9003, 9000, 3, 10000);
+
+-- Cien ventas distintas, todas anteriores a la fecha del festival.
+INSERT INTO venta (id_venta, fecha_venta, cobro_extra)
+SELECT 900000 + LEVEL, DATE '2025-09-10', 0
+  FROM dual CONNECT BY LEVEL <= 100;
+
+-- Cada venta incluye diez entradas. 50 ventas VIP, 30 Platea A, 20 Platea B.
+INSERT INTO detalleventa (cantidad, precio, id_venta, id_boleto)
+SELECT 10, b.precio, v.id_venta, b.id_boleto
+  FROM venta v
+  JOIN boleto b
+    ON b.id_boleto = CASE
+                      WHEN v.id_venta <= 900050 THEN 9001
+                      WHEN v.id_venta <= 900080 THEN 9002
+                      ELSE 9003
+                     END
+ WHERE v.id_venta BETWEEN 900001 AND 900100;
+
+BEGIN
+  pkg_cierre_eventos.sp_cerrar_evento(9000);
+END;
+/
+
+PROMPT Resultado del cierre del festival
+SELECT e.id_evento, e.nombre_evento, l.capacidad,
+       c.estado, c.total_vendido, c.monto_ventas, c.total_categorias
+  FROM evento e
+  JOIN lugar l ON l.id_lugar = e.id_lugar
+  JOIN cierre_evento c ON c.id_evento = e.id_evento
+ WHERE e.id_evento = 9000;
+
+PROMPT Desglose por categoria
+SELECT cb.nombre_categoria, cc.cantidad, cc.monto
+  FROM cierre_categoria cc
+  JOIN categoria_boleto cb ON cb.id_categoria = cc.id_categoria
+ WHERE cc.id_evento = 9000
+ ORDER BY cc.id_categoria;
+
+-- Verificamos datos de origen y resultado, para evitar una demo convincente pero falsa.
+DECLARE
+  v_ventas NUMBER;
+  v_detalles NUMBER;
+  v_entradas NUMBER;
+  v_monto NUMBER;
+  v_estado cierre_evento.estado%TYPE;
+  v_total_cierre NUMBER;
+  v_monto_cierre NUMBER;
+  v_categorias NUMBER;
+  v_cantidad_detalle NUMBER;
+  v_monto_detalle NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_ventas FROM venta
+   WHERE id_venta BETWEEN 900001 AND 900100;
+  SELECT COUNT(*), SUM(d.cantidad), SUM(d.cantidad * d.precio)
+    INTO v_detalles, v_entradas, v_monto
+    FROM detalleventa d
+   WHERE d.id_venta BETWEEN 900001 AND 900100;
+  SELECT estado, total_vendido, monto_ventas, total_categorias
+    INTO v_estado, v_total_cierre, v_monto_cierre, v_categorias
+    FROM cierre_evento WHERE id_evento = 9000;
+  SELECT SUM(cantidad), SUM(monto)
+    INTO v_cantidad_detalle, v_monto_detalle
+    FROM cierre_categoria WHERE id_evento = 9000;
+
+  IF v_ventas != 100 OR v_detalles != 100 OR v_entradas != 1000
+     OR v_monto != 23000000 OR v_estado != 'CERRADO'
+     OR v_total_cierre != 1000 OR v_monto_cierre != 23000000
+     OR v_categorias != 3 OR v_cantidad_detalle != 1000
+     OR v_monto_detalle != 23000000 THEN
+    RAISE_APPLICATION_ERROR(-20098, 'El cierre masivo no coincide con las ventas');
+  END IF;
+  DBMS_OUTPUT.PUT_LINE('OK: 100 ventas, 1000 entradas, $23.000.000 y tres categorias');
+END;
+/
+
+ROLLBACK TO caso_masivo;
+
+DECLARE
+  v_restos NUMBER;
+BEGIN
+  SELECT (SELECT COUNT(*) FROM evento WHERE id_evento = 9000)
+       + (SELECT COUNT(*) FROM boleto WHERE id_boleto BETWEEN 9001 AND 9003)
+       + (SELECT COUNT(*) FROM venta WHERE id_venta BETWEEN 900001 AND 900100)
+       + (SELECT COUNT(*) FROM detalleventa WHERE id_venta BETWEEN 900001 AND 900100)
+       + (SELECT COUNT(*) FROM cierre_evento WHERE id_evento = 9000)
+       + (SELECT COUNT(*) FROM cierre_categoria WHERE id_evento = 9000)
+    INTO v_restos FROM dual;
+  IF v_restos != 0 THEN
+    RAISE_APPLICATION_ERROR(-20099, 'La demostracion no se revirtio por completo');
+  END IF;
+  DBMS_OUTPUT.PUT_LINE('OK: se revirtieron el festival, las ventas y su cierre');
+END;
+/
 ```
 
 ## Anexo B. Modelo de datos utilizado
