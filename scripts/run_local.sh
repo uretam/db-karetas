@@ -68,7 +68,26 @@ SQL
       echo 'Importando la base acotada del proyecto (primera instalacion).'
       oracle_sql < "$repo_dir/scripts/00_base_proyecto.sql" > "$runtime_dir/import.log"
       ;;
-    8) echo 'Base del proyecto ya instalada; se conservan sus datos.' ;;
+    8)
+      local version_count
+      version_count=$(docker exec -i "$container_name" sqlplus -s '/ as sysdba' <<'SQL' | sed -n 's/^VERSION_COUNT=//p' | tail -n 1
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SET HEADING OFF FEEDBACK OFF PAGESIZE 0
+ALTER SESSION SET CONTAINER=FREEPDB1;
+SELECT 'VERSION_COUNT='||COUNT(*) FROM dba_tab_columns
+ WHERE owner='KARETAS_APP' AND table_name='EVENTO'
+   AND column_name IN ('GENERO_MUSICAL','ARTISTA_PRINCIPAL');
+EXIT
+SQL
+      )
+      version_count=${version_count//[[:space:]]/}
+      if [[ "$version_count" != 2 ]]; then
+        echo 'Base anterior detectada. Para cargar los diez conciertos ejecute: bash scripts/run_local.sh reset' >&2
+        echo 'reset elimina solo KARETAS_APP y sus datos de ejemplo; no toca KARETAS.' >&2
+        exit 1
+      fi
+      echo 'Base del proyecto ya instalada; se conservan sus datos.'
+      ;;
     *) echo "Se encontraron $table_count tablas base en KARETAS_APP; importacion parcial. Revisar antes de continuar." >&2; exit 1 ;;
   esac
 }
@@ -77,14 +96,12 @@ run_file() {
   oracle_sql < "$repo_dir/scripts/$1"
 }
 
-case "${1:-}" in
-  install)
-    start_database
-    ensure_base
-    for script_name in 01_schema.sql 02_package.sql 03_triggers.sql 04_wrappers.sql; do
-      run_file "$script_name"
-    done
-    oracle_sql <<'SQL'
+install_project() {
+  ensure_base
+  for script_name in 01_schema.sql 02_package.sql 03_triggers.sql 04_wrappers.sql; do
+    run_file "$script_name"
+  done
+  oracle_sql <<'SQL'
 DECLARE
   validos NUMBER;
 BEGIN
@@ -101,6 +118,29 @@ BEGIN
 END;
 /
 SQL
+}
+
+case "${1:-}" in
+  install)
+    start_database
+    install_project
+    ;;
+  reset)
+    start_database
+    echo 'Recreando solo KARETAS_APP; se eliminan sus datos y cierres anteriores.'
+    docker exec -i "$container_name" sqlplus -s '/ as sysdba' <<'SQL'
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+ALTER SESSION SET CONTAINER=FREEPDB1;
+DECLARE
+  n NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO n FROM dba_users WHERE username='KARETAS_APP';
+  IF n=1 THEN EXECUTE IMMEDIATE 'DROP USER KARETAS_APP CASCADE'; END IF;
+END;
+/
+EXIT
+SQL
+    install_project
     ;;
   demo)
     start_database
@@ -108,5 +148,5 @@ SQL
     ;;
   start) start_database ;;
   stop) docker stop "$container_name" >/dev/null ;;
-  *) echo 'Uso: bash scripts/run_local.sh {install|demo|start|stop}' >&2; exit 2 ;;
+  *) echo 'Uso: bash scripts/run_local.sh {install|reset|demo|start|stop}' >&2; exit 2 ;;
 esac

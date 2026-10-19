@@ -1,12 +1,12 @@
-# Karetas — cierre comercial de eventos
+# Karetas — cierre comercial de conciertos
 
 Proyecto de BDY1103, Evaluación Parcial 2. Integrantes: Maximiliano Ureta y Francisco Ramirez (004D). La pregunta de negocio es: **¿qué eventos terminados tienen un cierre comercial confiable y cuáles requieren revisión?**
 
-El proyecto usa una base de trabajo pequeña y ficticia de ocho tablas. Conservamos, sin modificar, la base entregada por el profesor en [`material_profesor/db-karetas.sql`](material_profesor/db-karetas.sql). Ese archivo tiene 4.699 líneas, 3.721 instrucciones `INSERT` y 3.057 inserciones de reservas; se archiva como referencia y no se necesita para ejecutar este proyecto. Los datos de ejemplo son sintéticos: no representan clientes ni pagos reales.
+El proyecto usa una base de trabajo de ocho tablas y diez conciertos de electrónica, techno, house, indie, jazz, cumbia, folk pop, synthpop y música urbana. Cada concierto tiene género, artista, fecha, recinto, ciudad, aforo, categorías y precios propios. Conservamos sin modificar la base entregada por el profesor en [`material_profesor/db-karetas.sql`](material_profesor/db-karetas.sql). Ese archivo tiene 4.699 líneas, 3.721 instrucciones `INSERT` y 3.057 inserciones de reservas; se archiva como referencia. Los eventos, recintos, artistas, clientes y ventas de esta versión son sintéticos.
 
 ## Caso que se presenta
 
-El evento 400, **Festival Karetas**, registra 400 ventas de 1 a 4 entradas. El procedimiento consolida 1.000 entradas y $24.000.000: 200 VIP ($8.000.000), 400 Platea A ($10.000.000) y 400 Platea B ($6.000.000). También detecta un concierto de 100 entradas en un recinto de capacidad 80, un evento sin ventas y otro sin boletos. Un evento futuro queda fuera del cierre.
+El evento 400, **Pulso Electrónico**, registra 2.080 compras de 1 a 4 entradas en un parque de aforo 6.000. El procedimiento consolida 5.200 entradas y $187.500.000: 500 VIP ($40.000.000), 1.500 Platea ($67.500.000) y 3.200 General ($80.000.000). Entre los otros conciertos hay aforos de 800, 900, 2.000, 3.000 y 3.500. El sistema detecta que Noche Urbana vendió 2.100 entradas para 2.000 lugares, que un evento tiene reservas pero ninguna venta cargada y que otro carece de boletos. Un concierto futuro conserva sus 500 preventas, pero queda fuera del cierre.
 
 El resumen queda en `CIERRE_EVENTO`; `CIERRE_CATEGORIA` guarda el desglose. `OBSERVADO` indica que alguien debe corregir o revisar un caso. Las reservas no se suman como ventas; el precio usado es el registrado en `DETALLEVENTA`. El sistema no verifica pagos bancarios.
 
@@ -19,7 +19,9 @@ bash scripts/run_local.sh install
 bash scripts/run_local.sh demo
 ```
 
-`install` crea una vez la base de trabajo en el esquema **KARETAS_APP** e instala los objetos PL/SQL. Puede repetirse sin borrar las ventas ni los cierres. El esquema `KARETAS` anterior, si existe en el mismo contenedor, no se altera. `demo` comprueba los cálculos, la repetición del proceso y ambos triggers; debe mostrar **5 eventos pasados: 2 CERRADO y 3 OBSERVADO**, además de 1.000 entradas y $24.000.000 para el festival. La prueba temporal de modificación se revierte. Para detener Oracle: `bash scripts/run_local.sh stop`.
+`install` crea una vez la base de trabajo en el esquema **KARETAS_APP** e instala los objetos PL/SQL. Puede repetirse sin borrar las ventas ni los cierres. El esquema `KARETAS` anterior, si existe, no se altera. `demo` comprueba **10 eventos: 9 terminados, 6 CERRADO y 3 OBSERVADO**, y las 5.200 entradas del festival electrónico. La prueba temporal de modificación se revierte. Para detener Oracle: `bash scripts/run_local.sh stop`.
+
+Si ya instalaste la versión anterior de `KARETAS_APP`, `install` detectará que requiere renovación. Ejecuta `bash scripts/run_local.sh reset` **solo después de guardar cualquier trabajo propio en ese esquema**: elimina y recrea `KARETAS_APP` con los diez conciertos; no modifica `KARETAS` ni el SQL del profesor. Después ejecuta `demo`.
 
 Consulta [Cómo probar](docs/Como_Probar.md) si necesitas ver los resultados desde SQL*Plus. SQL Developer es opcional: es un cliente, mientras Oracle Database es el servidor que inicia Docker.
 
@@ -27,7 +29,7 @@ Consulta [Cómo probar](docs/Como_Probar.md) si necesitas ver los resultados des
 
 | Archivo | Uso |
 |---|---|
-| [`scripts/00_base_proyecto.sql`](scripts/00_base_proyecto.sql) | Ocho tablas y datos ficticios para los casos. |
+| [`scripts/00_base_proyecto.sql`](scripts/00_base_proyecto.sql) | Ocho tablas y diez conciertos ficticios con ventas de distinto volumen. |
 | [`scripts/01_schema.sql`](scripts/01_schema.sql) | Cierre, desglose, auditoría y secuencia. |
 | [`scripts/02_package.sql`](scripts/02_package.sql) | Reglas del cierre, funciones y dos cursores privados. |
 | [`scripts/03_triggers.sql`](scripts/03_triggers.sql) | Validación por fila e historial de operaciones por sentencia. |

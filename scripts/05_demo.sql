@@ -40,6 +40,8 @@ DECLARE
   v_cantidad_min NUMBER;
   v_cantidad_max NUMBER;
   v_futuro NUMBER;
+  v_eventos NUMBER;
+  v_aforo NUMBER;
   v_estado_capacidad cierre_evento.estado%TYPE;
 BEGIN
   SELECT COUNT(*),
@@ -51,22 +53,31 @@ BEGIN
   SELECT COUNT(*),MIN(d.cantidad),MAX(d.cantidad)
     INTO v_ventas,v_cantidad_min,v_cantidad_max
     FROM detalleventa d
-   WHERE d.id_venta BETWEEN 400001 AND 400400;
-  SELECT COUNT(*) INTO v_futuro FROM cierre_evento WHERE id_evento=700;
+   WHERE d.id_venta BETWEEN 400001 AND 402080;
+  SELECT COUNT(*) INTO v_futuro FROM cierre_evento WHERE id_evento=1000;
+  SELECT COUNT(*) INTO v_eventos FROM evento;
+  SELECT l.capacidad INTO v_aforo FROM evento e JOIN lugar l ON l.id_lugar=e.id_lugar
+   WHERE e.id_evento=400;
   SELECT estado INTO v_estado_capacidad FROM cierre_evento WHERE id_evento=600;
-  IF v_total!=5 OR v_cerrados!=2 OR v_observados!=3 OR
-     v_detalle!=1000 OR v_monto!=24000000 OR fn_pendientes()!=3 OR
-     v_ventas!=400 OR v_cantidad_min!=1 OR v_cantidad_max!=4 OR
-     v_futuro!=0 OR v_estado_capacidad!='OBSERVADO' THEN
+  IF v_eventos!=10 OR v_total!=9 OR v_cerrados!=6 OR v_observados!=3 OR
+     v_detalle!=5200 OR v_monto!=187500000 OR fn_pendientes()!=3 OR
+     v_ventas!=2080 OR v_cantidad_min!=1 OR v_cantidad_max!=4 OR
+     v_futuro!=0 OR v_aforo!=6000 OR v_estado_capacidad!='OBSERVADO' THEN
     RAISE_APPLICATION_ERROR(-20090,'El resultado masivo no coincide con el control');
   END IF;
-  DBMS_OUTPUT.PUT_LINE('OK: 5 eventos pasados, 2 CERRADOS y 3 OBSERVADOS; futuro excluido');
-  DBMS_OUTPUT.PUT_LINE('OK: festival 400: 400 ventas de 1 a 4 entradas, 1000 entradas y $24.000.000');
+  DBMS_OUTPUT.PUT_LINE('OK: 10 eventos, 9 terminados: 6 CERRADOS y 3 OBSERVADOS; futuro excluido');
+  DBMS_OUTPUT.PUT_LINE('OK: Pulso Electronico: 2080 ventas, 5200 entradas, aforo 6000 y $187.500.000');
 END;
 /
 COMMIT;
 
-PROMPT 2b. Desglose del festival y alerta de capacidad
+PROMPT 2b. Catalogo, desglose del festival y alerta de capacidad
+SELECT e.id_evento,e.nombre_evento,e.genero_musical,l.ciudad,l.capacidad,
+       pkg_cierre_eventos.fn_total_vendido(e.id_evento) entradas,
+       NVL(c.estado,'FUTURO') estado
+  FROM evento e JOIN lugar l ON l.id_lugar=e.id_lugar
+  LEFT JOIN cierre_evento c ON c.id_evento=e.id_evento
+ ORDER BY e.id_evento;
 SELECT cb.nombre_categoria, cc.cantidad, cc.monto
   FROM cierre_categoria cc JOIN categoria_boleto cb
     ON cb.id_categoria = cc.id_categoria
