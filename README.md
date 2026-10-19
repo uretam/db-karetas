@@ -1,53 +1,43 @@
-# Karetas — cierre comercial de eventos (Evaluación Parcial 2)
+# Karetas — cierre comercial de eventos
 
-La base original del profesor está en [`db-karetas.sql`](db-karetas.sql). Esta v2 implementa un proceso de cierre comercial sobre sus tablas de eventos y ventas. Para cada evento finalizado, calcula unidades e importe de `DETALLEVENTA`, crea el detalle por categoría y guarda `CERRADO` u `OBSERVADO` con un motivo. No interpreta reservas como pagos ni incluye `VENTA.cobro_extra` en un evento: algunas ventas incluyen boletos de distintos eventos.
+Proyecto de BDY1103, Evaluación Parcial 2. Integrantes: Maximiliano Ureta y Francisco Ramirez (004D). La pregunta de negocio es: **¿qué eventos terminados tienen un cierre comercial confiable y cuáles requieren revisión?**
 
-## Ejecución local
+El proyecto usa una base de trabajo pequeña y ficticia de ocho tablas. Conservamos, sin modificar, la base entregada por el profesor en [`material_profesor/db-karetas.sql`](material_profesor/db-karetas.sql). Ese archivo tiene 4.699 líneas, 3.721 instrucciones `INSERT` y 3.057 inserciones de reservas; se archiva como referencia y no se necesita para ejecutar este proyecto. Los datos de ejemplo son sintéticos: no representan clientes ni pagos reales.
 
-Requisitos: Docker con recursos suficientes para Oracle Free (aproximadamente 4 GB de RAM disponibles) y Bash. El script usa la imagen `gvenzl/oracle-free:23-slim` fijada por digest, la base `FREEPDB1` y la autenticación local de SQL*Plus dentro del contenedor. No abre un puerto de base de datos ni requiere introducir contraseñas. Los datos quedan en `.local-oracle/`, excluido de Git.
+## Caso que se presenta
+
+El evento 400, **Festival Karetas**, registra 400 ventas de 1 a 4 entradas. El procedimiento consolida 1.000 entradas y $24.000.000: 200 VIP ($8.000.000), 400 Platea A ($10.000.000) y 400 Platea B ($6.000.000). También detecta un concierto de 100 entradas en un recinto de capacidad 80, un evento sin ventas y otro sin boletos. Un evento futuro queda fuera del cierre.
+
+El resumen queda en `CIERRE_EVENTO`; `CIERRE_CATEGORIA` guarda el desglose. `OBSERVADO` indica que alguien debe corregir o revisar un caso. Las reservas no se suman como ventas; el precio usado es el registrado en `DETALLEVENTA`. El sistema no verifica pagos bancarios.
+
+## Ejecutar y comprobar
+
+Se necesita Docker con recursos para Oracle Free (aproximadamente 4 GB de RAM) y Bash; en Windows sirve Ubuntu/WSL2 con Docker Desktop. El contenedor usa Oracle Free 23 y guarda sus archivos en `.local-oracle/`, carpeta ignorada por Git. No se publica un puerto de Oracle ni se pide una contraseña para esta demostración.
 
 ```bash
 bash scripts/run_local.sh install
 bash scripts/run_local.sh demo
-bash scripts/run_local.sh masivo
 ```
 
-`install` inicia Oracle, importa el SQL original solo en una base nueva e instala las ampliaciones. Si ya existen las 27 tablas originales, conserva sus datos. Repetir `install` actualiza los objetos de código sin borrar los cierres. Ante una importación parcial, detiene la ejecución para evitar sobrescribir datos. El SQL original elimina y recrea tablas; **no lo ejecute manualmente sobre una base con trabajo que quiera conservar**.
+`install` crea una vez la base de trabajo en el esquema **KARETAS_APP** e instala los objetos PL/SQL. Puede repetirse sin borrar las ventas ni los cierres. El esquema `KARETAS` anterior, si existe en el mismo contenedor, no se altera. `demo` comprueba los cálculos, la repetición del proceso y ambos triggers; debe mostrar **5 eventos pasados: 2 CERRADO y 3 OBSERVADO**, además de 1.000 entradas y $24.000.000 para el festival. La prueba temporal de modificación se revierte. Para detener Oracle: `bash scripts/run_local.sh stop`.
 
-`demo` llama a funciones desde `SELECT`, a procedimientos desde PL/SQL, realiza cierres individuales y masivos y verifica los triggers. La modificación de prueba sobre `DETALLEVENTA` se revierte; los cierres generados quedan guardados. `bash scripts/run_local.sh stop` detiene solo el contenedor del proyecto. Para usar un contenedor Oracle existente, defina `KARETAS_CONTAINER`; para elegir otra carpeta de datos, `KARETAS_RUNTIME_DIR`.
+Consulta [Cómo probar](docs/Como_Probar.md) si necesitas ver los resultados desde SQL*Plus. SQL Developer es opcional: es un cliente, mientras Oracle Database es el servidor que inicia Docker.
 
-`masivo` crea temporalmente un festival con **100 ventas de 10 entradas**: cierra **1.000 entradas por $23.000.000**, muestra tres categorías y revierte todos los datos de prueba al terminar. Es independiente de `demo`, por lo que los totales originales siguen siendo comparables.
+## Archivos del proyecto
 
-Los scripts pueden ejecutarse también desde SQL*Plus o SQLcl en una sesión cuyo esquema actual sea KARETAS: primero `01_schema.sql` a `04_wrappers.sql`, después `05_demo.sql` y `06_caso_masivo.sql` de forma independiente. En este contenedor el runner usa autenticación administrativa local y cambia a `FREEPDB1` y al esquema KARETAS; no se necesita una contraseña para KARETAS. Necesitan `SET SQLBLANKLINES ON`; el runner ya lo configura.
-
-## Qué se implementó
-
-| Archivo | Contenido |
+| Archivo | Uso |
 |---|---|
-| [`scripts/01_schema.sql`](scripts/01_schema.sql) | `CIERRE_EVENTO`, `CIERRE_CATEGORIA`, `AUDITORIA_DETALLE_VENTA` y secuencia. |
-| [`scripts/02_package.sql`](scripts/02_package.sql) | `PKG_CIERRE_EVENTOS`: cierre individual y masivo, cálculos, cursores y validación privada. |
-| [`scripts/03_triggers.sql`](scripts/03_triggers.sql) | Trigger por fila para validar detalles e invalidar cierres desactualizados; trigger por sentencia para auditar operaciones. |
-| [`scripts/04_wrappers.sql`](scripts/04_wrappers.sql) | Procedimientos y funciones independientes con/sin parámetros que delegan al package. |
-| [`scripts/05_demo.sql`](scripts/05_demo.sql) | Casos ejecutables y comprobaciones con resultados esperados. |
-| [`scripts/06_caso_masivo.sql`](scripts/06_caso_masivo.sql) | Caso temporal de 100 ventas y 1.000 entradas; incluye comprobaciones y reversión. |
+| [`scripts/00_base_proyecto.sql`](scripts/00_base_proyecto.sql) | Ocho tablas y datos ficticios para los casos. |
+| [`scripts/01_schema.sql`](scripts/01_schema.sql) | Cierre, desglose, auditoría y secuencia. |
+| [`scripts/02_package.sql`](scripts/02_package.sql) | Reglas del cierre, funciones y dos cursores privados. |
+| [`scripts/03_triggers.sql`](scripts/03_triggers.sql) | Validación por fila e historial de operaciones por sentencia. |
+| [`scripts/04_wrappers.sql`](scripts/04_wrappers.sql) | Dos procedimientos y dos funciones independientes que delegan al package. |
+| [`scripts/05_demo.sql`](scripts/05_demo.sql) | Demostración verificable con resultados esperados. |
 
-La regla principal es `SUM(DETALLEVENTA.CANTIDAD * DETALLEVENTA.PRECIO)` por evento, siguiendo el boleto de cada detalle. Un evento futuro no se cierra. Un evento terminado sin boletos o sin ventas queda `OBSERVADO`. Los demás quedan `CERRADO`, salvo detalles heredados con cantidad o precio no positivo. Si se modifica un detalle, el trigger marca el cierre afectado como `OBSERVADO` para reprocesarlo. El proceso no ejecuta `COMMIT`; quien lo invoca controla la transacción. La auditoría participa en la misma transacción.
+Los documentos de entrega tienen **un formato por finalidad**:
 
-## Demostración y entrega
+- [Informe final (DOCX)](docs/Informe_Final_Evaluacion_2.docx)
+- [Presentación con notas de exposición (PPTX)](docs/Presentacion_Evaluacion_2.pptx)
+- [Guía de estudio para ambos integrantes (DOCX)](docs/Guia_Estudio_Exposicion.docx)
 
-La demostración se ejecutó en Oracle Free 23 con la base original: **56 eventos, 52 CERRADO y 4 OBSERVADO**. El evento **400** cerró con **47 entradas y $43.500.000**, distribuidos en tres categorías. El evento **300** quedó observado por no tener boletos; el **100**, por no tener ventas. La ejecución masiva repetida no duplicó filas. La prueba de cantidad negativa fue rechazada con `ORA-20020`; una actualización válida invalidó el cierre y dejó una auditoría que desapareció al revertir la prueba. Los ocho objetos PL/SQL quedaron `VALID`.
-
-El caso adicional del festival produjo **1.000 entradas y $23.000.000** a partir de 100 detalles de venta y luego revirtió sus cambios. El código de negocio usa patrones vistos en clase: `SELECT INTO`, `IF`, `FOR ... LOOP`, `RETURN`, especificación/cuerpo de package y triggers por fila/sentencia. El SQL dinámico de `01_schema.sql` sirve solo para repetir la instalación sin borrar datos; no forma parte del proceso que se presenta.
-
-- [Informe final en PDF](docs/Informe_Final_Evaluacion_2.pdf)
-- [Informe final editable en Word](docs/Informe_Final_Evaluacion_2.docx)
-- [Informe en Markdown con código completo](docs/Informe_Final_Evaluacion_2.md)
-- [Presentación de 7 diapositivas en PowerPoint](docs/Presentacion_Evaluacion_2.pptx)
-- [Presentación en PDF](docs/Presentacion_Evaluacion_2.pdf)
-- [Guía para estudiar y exponer en PDF](docs/Guia_Estudio_Exposicion.pdf)
-- [Guía editable en Word](docs/Guia_Estudio_Exposicion.docx)
-- [Guía en Markdown](docs/Guia_Estudio_Exposicion.md)
-- [Mapa del código para estudiar](docs/Mapa_Codigo.md)
-- [Cómo probarlo sin SQL Developer](docs/Como_Probar.md)
-
-La portada del informe indica Maximiliano Ureta y Francisco Ramirez, sección 004D, docente Marco Japke y entrega el 20 de octubre de 2026. El informe incluye el código en anexos y está alineado con la pauta; ambos integrantes deben poder explicar cada objeto y ejecutar los tres casos principales.
+La presentación explica el problema, el flujo y por qué se usan procedimientos, funciones, cursores, package y triggers. El informe incorpora el diagrama y el código como anexo. La guía empieza desde los conceptos básicos de Oracle SQL y PL/SQL y propone respuestas para la conversación con el profesor.

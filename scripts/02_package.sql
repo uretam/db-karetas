@@ -79,6 +79,7 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
     v_boletos NUMBER;
     v_detalles NUMBER;
     v_incorrectos NUMBER;
+    v_capacidad lugar.capacidad%TYPE;
     v_total NUMBER;
     v_monto NUMBER;
     v_categorias NUMBER := 0;
@@ -88,6 +89,9 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
   BEGIN
     p_validar_evento(p_id_evento);
 
+    SELECT l.capacidad INTO v_capacidad
+      FROM evento e JOIN lugar l ON l.id_lugar = e.id_lugar
+     WHERE e.id_evento = p_id_evento;
     SELECT COUNT(*) INTO v_boletos FROM boleto WHERE id_evento = p_id_evento;
     SELECT COUNT(*),
            NVL(SUM(CASE WHEN d.cantidad <= 0 OR d.precio <= 0 THEN 1 ELSE 0 END),0)
@@ -103,6 +107,8 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
       v_estado := 'OBSERVADO'; v_motivo := 'Evento sin ventas registradas';
     ELSIF v_incorrectos > 0 THEN
       v_estado := 'OBSERVADO'; v_motivo := 'Detalle de venta con cantidad o precio no positivo';
+    ELSIF v_total > v_capacidad THEN
+      v_estado := 'OBSERVADO'; v_motivo := 'Entradas vendidas superan la capacidad del lugar';
     ELSE
       v_estado := 'CERRADO'; v_motivo := NULL;
     END IF;

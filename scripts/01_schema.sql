@@ -1,5 +1,5 @@
 -- Objetos propios de la evaluacion 2. Seguro de repetir: no borra cierres existentes.
--- Ejecutar conectado al esquema KARETAS (ver README).
+-- Ejecutar conectado al esquema KARETAS_APP (ver README).
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET SQLBLANKLINES ON
 SET DEFINE OFF

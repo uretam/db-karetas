@@ -1,4 +1,4 @@
--- Demostracion verificable. Ejecutar despues de 01-04 en KARETAS.
+-- Demostracion verificable. Ejecutar despues de 00-04 en KARETAS_APP.
 -- Solo modifica tablas nuevas; la prueba de UPDATE sobre DETALLEVENTA se revierte.
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET SERVEROUTPUT ON
@@ -15,13 +15,14 @@ BEGIN
   sp_cerrar_evento(400);
   sp_cerrar_evento(100);
   sp_cerrar_evento(300);
+  sp_cerrar_evento(600);
 END;
 /
 
 SELECT id_evento, estado, total_vendido, monto_ventas,
        total_categorias, NVL(motivo,'OK') AS motivo
   FROM cierre_evento
- WHERE id_evento IN (100,300,400)
+ WHERE id_evento IN (100,300,400,600)
  ORDER BY id_evento;
 
 PROMPT 2. Procesamiento masivo y repeticion sin duplicados
@@ -35,6 +36,11 @@ DECLARE
   v_observados NUMBER;
   v_detalle NUMBER;
   v_monto NUMBER;
+  v_ventas NUMBER;
+  v_cantidad_min NUMBER;
+  v_cantidad_max NUMBER;
+  v_futuro NUMBER;
+  v_estado_capacidad cierre_evento.estado%TYPE;
 BEGIN
   SELECT COUNT(*),
          SUM(CASE WHEN estado='CERRADO' THEN 1 ELSE 0 END),
@@ -42,14 +48,34 @@ BEGIN
     INTO v_total,v_cerrados,v_observados FROM cierre_evento;
   SELECT SUM(cantidad),SUM(monto) INTO v_detalle,v_monto
     FROM cierre_categoria WHERE id_evento=400;
-  IF v_total!=56 OR v_cerrados!=52 OR v_observados!=4 OR
-     v_detalle!=47 OR v_monto!=43500000 OR fn_pendientes()!=4 THEN
+  SELECT COUNT(*),MIN(d.cantidad),MAX(d.cantidad)
+    INTO v_ventas,v_cantidad_min,v_cantidad_max
+    FROM detalleventa d
+   WHERE d.id_venta BETWEEN 400001 AND 400400;
+  SELECT COUNT(*) INTO v_futuro FROM cierre_evento WHERE id_evento=700;
+  SELECT estado INTO v_estado_capacidad FROM cierre_evento WHERE id_evento=600;
+  IF v_total!=5 OR v_cerrados!=2 OR v_observados!=3 OR
+     v_detalle!=1000 OR v_monto!=24000000 OR fn_pendientes()!=3 OR
+     v_ventas!=400 OR v_cantidad_min!=1 OR v_cantidad_max!=4 OR
+     v_futuro!=0 OR v_estado_capacidad!='OBSERVADO' THEN
     RAISE_APPLICATION_ERROR(-20090,'El resultado masivo no coincide con el control');
   END IF;
-  DBMS_OUTPUT.PUT_LINE('OK: 56 eventos, 52 CERRADOS, 4 OBSERVADOS; evento 400: 47 / 43500000');
+  DBMS_OUTPUT.PUT_LINE('OK: 5 eventos pasados, 2 CERRADOS y 3 OBSERVADOS; futuro excluido');
+  DBMS_OUTPUT.PUT_LINE('OK: festival 400: 400 ventas de 1 a 4 entradas, 1000 entradas y $24.000.000');
 END;
 /
 COMMIT;
+
+PROMPT 2b. Desglose del festival y alerta de capacidad
+SELECT cb.nombre_categoria, cc.cantidad, cc.monto
+  FROM cierre_categoria cc JOIN categoria_boleto cb
+    ON cb.id_categoria = cc.id_categoria
+ WHERE cc.id_evento = 400
+ ORDER BY cc.id_categoria;
+SELECT e.nombre_evento, l.capacidad, c.total_vendido, c.estado, c.motivo
+  FROM cierre_evento c JOIN evento e ON e.id_evento = c.id_evento
+  JOIN lugar l ON l.id_lugar = e.id_lugar
+ WHERE c.id_evento = 600;
 
 PROMPT 3. Trigger por fila: rechazo de cantidad invalida
 DECLARE

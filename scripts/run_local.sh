@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara Oracle local e instala / demuestra la evaluacion 2.
+# Prepara Oracle local e instala / demuestra la base acotada del proyecto.
 set -euo pipefail
 repo_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 runtime_dir=${KARETAS_RUNTIME_DIR:-"$repo_dir/.local-oracle"}
@@ -30,7 +30,7 @@ oracle_sql() {
       'WHENEVER OSERROR EXIT FAILURE ROLLBACK' \
       'SET SQLBLANKLINES ON' 'SET DEFINE OFF' \
       'ALTER SESSION SET CONTAINER=FREEPDB1;' \
-      'ALTER SESSION SET CURRENT_SCHEMA=KARETAS;';
+      'ALTER SESSION SET CURRENT_SCHEMA=KARETAS_APP;';
     cat;
     printf '\nEXIT\n'; } | docker exec -i "$container_name" sqlplus -s '/ as sysdba'
 }
@@ -42,10 +42,10 @@ ALTER SESSION SET CONTAINER=FREEPDB1;
 DECLARE
   n NUMBER;
 BEGIN
-  SELECT COUNT(*) INTO n FROM dba_users WHERE username='KARETAS';
+  SELECT COUNT(*) INTO n FROM dba_users WHERE username='KARETAS_APP';
   IF n=0 THEN
-    EXECUTE IMMEDIATE 'CREATE USER KARETAS NO AUTHENTICATION';
-    EXECUTE IMMEDIATE 'ALTER USER KARETAS QUOTA UNLIMITED ON USERS';
+    EXECUTE IMMEDIATE 'CREATE USER KARETAS_APP NO AUTHENTICATION';
+    EXECUTE IMMEDIATE 'ALTER USER KARETAS_APP QUOTA UNLIMITED ON USERS';
   END IF;
 END;
 /
@@ -57,7 +57,7 @@ WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET HEADING OFF FEEDBACK OFF PAGESIZE 0
 ALTER SESSION SET CONTAINER=FREEPDB1;
 SELECT 'TABLE_COUNT='||COUNT(*) FROM dba_tables
- WHERE owner='KARETAS'
+ WHERE owner='KARETAS_APP'
    AND table_name NOT IN ('CIERRE_EVENTO','CIERRE_CATEGORIA','AUDITORIA_DETALLE_VENTA');
 EXIT
 SQL
@@ -65,11 +65,11 @@ SQL
   table_count=${table_count//[[:space:]]/}
   case "$table_count" in
     0)
-      echo 'Importando la base original del profesor (primera instalacion).'
-      oracle_sql < "$repo_dir/db-karetas.sql" > "$runtime_dir/import.log"
+      echo 'Importando la base acotada del proyecto (primera instalacion).'
+      oracle_sql < "$repo_dir/scripts/00_base_proyecto.sql" > "$runtime_dir/import.log"
       ;;
-    27) echo 'Base original ya instalada; se conservan sus datos.' ;;
-    *) echo "Se encontraron $table_count tablas KARETAS; importacion parcial o esquema distinto. Revisar antes de continuar." >&2; exit 1 ;;
+    8) echo 'Base del proyecto ya instalada; se conservan sus datos.' ;;
+    *) echo "Se encontraron $table_count tablas base en KARETAS_APP; importacion parcial. Revisar antes de continuar." >&2; exit 1 ;;
   esac
 }
 
@@ -89,7 +89,7 @@ DECLARE
   validos NUMBER;
 BEGIN
   SELECT COUNT(*) INTO validos FROM all_objects
-   WHERE owner='KARETAS' AND status='VALID'
+   WHERE owner='KARETAS_APP' AND status='VALID'
      AND object_name IN ('PKG_CIERRE_EVENTOS','SP_CERRAR_EVENTO',
                          'SP_CERRAR_PENDIENTES','FN_MONTO_EVENTO',
                          'FN_PENDIENTES','TRG_DETALLEVENTA_FILA',
@@ -106,11 +106,7 @@ SQL
     start_database
     run_file 05_demo.sql
     ;;
-  masivo)
-    start_database
-    run_file 06_caso_masivo.sql
-    ;;
   start) start_database ;;
   stop) docker stop "$container_name" >/dev/null ;;
-  *) echo 'Uso: bash scripts/run_local.sh {install|demo|masivo|start|stop}' >&2; exit 2 ;;
+  *) echo 'Uso: bash scripts/run_local.sh {install|demo|start|stop}' >&2; exit 2 ;;
 esac
