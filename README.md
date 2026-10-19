@@ -42,7 +42,11 @@ El caso adicional del festival produjo **1.000 entradas y $23.000.000** a partir
 - [Informe final en PDF](docs/Informe_Final_Evaluacion_2.pdf)
 - [Informe final editable en Word](docs/Informe_Final_Evaluacion_2.docx)
 - [Informe en Markdown con código completo](docs/Informe_Final_Evaluacion_2.md)
-- [Guía de presentación](docs/Guia_Presentacion.md)
+- [Presentación de 7 diapositivas en PowerPoint](docs/Presentacion_Evaluacion_2.pptx)
+- [Presentación en PDF](docs/Presentacion_Evaluacion_2.pdf)
+- [Guía para estudiar y exponer en PDF](docs/Guia_Estudio_Exposicion.pdf)
+- [Guía editable en Word](docs/Guia_Estudio_Exposicion.docx)
+- [Guía en Markdown](docs/Guia_Estudio_Exposicion.md)
 - [Mapa del código para estudiar](docs/Mapa_Codigo.md)
 - [Cómo probarlo sin SQL Developer](docs/Como_Probar.md)
 
