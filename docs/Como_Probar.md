@@ -1,53 +1,128 @@
-# Cómo probar Karetas en tu PC
+# Cómo probar Karetas en SQL Developer
 
-Necesitas Docker Desktop instalado y funcionando, aproximadamente 4 GB de RAM disponibles, y una terminal Ubuntu/WSL2. SQL Developer **no es necesario**: es una interfaz gráfica, mientras Oracle Database corre dentro del contenedor.
+## 1. Conectarse
 
-Desde la carpeta `db-karetas`, ejecuta uno por uno:
+Abre SQL Developer y usa la conexión del usuario donde instalaste Karetas. Antes de continuar, prueba la conexión y verifica el usuario:
 
-```bash
-bash scripts/run_local.sh install
-bash scripts/run_local.sh demo
+```sql
+SELECT USER FROM dual;
 ```
 
-La primera instalación puede tardar porque descarga la imagen de Oracle. `install` carga los diez conciertos en el esquema `KARETAS_APP` solo si todavía no existe; repetirlo recompila el código sin borrar datos. La base original del profesor está archivada en `material_profesor/` y no participa en esta ejecución. `demo` debe imprimir:
+Oracle Database es el servidor que guarda y ejecuta los objetos; SQL Developer es la aplicación desde la que envías el SQL y ves la salida.
+
+## 2. Instalar en una base vacía
+
+Abre cada archivo y usa **F5 — Ejecutar script**, en este orden:
+
+1. `scripts/00_base_proyecto.sql`
+2. `scripts/01_schema.sql`
+3. `scripts/02_package.sql`
+4. `scripts/03_triggers.sql`
+5. `scripts/04_wrappers.sql`
+
+`00_base_proyecto.sql` crea y carga las tablas principales; se ejecuta una sola vez por usuario. Si ya instalaste correctamente los cinco archivos, ve directamente a la demostración.
+
+Comprueba que los objetos compilaron:
+
+```sql
+SELECT object_type, object_name, status
+FROM user_objects
+WHERE object_name IN (
+  'PKG_CIERRE_EVENTOS', 'SP_CERRAR_EVENTO', 'SP_CERRAR_PENDIENTES',
+  'FN_MONTO_EVENTO', 'FN_PENDIENTES',
+  'TRG_DETALLEVENTA_FILA', 'TRG_DETALLEVENTA_AUDITORIA'
+)
+ORDER BY object_type, object_name;
+```
+
+Todos deben aparecer como `VALID`. Para ver un error de compilación:
+
+```sql
+SELECT name, type, line, position, text
+FROM user_errors
+ORDER BY name, sequence;
+```
+
+## 3. Ejecutar la demostración completa
+
+Abre `scripts/05_demo.sql` y presiona **F5**. Lee la pestaña **Salida de script**. Debes encontrar:
 
 ```text
 OK: 10 eventos, 9 terminados: 6 CERRADOS y 3 OBSERVADOS; futuro excluido
 OK: Pulso Electronico: 2080 ventas, 5200 entradas, aforo 6000 y $187.500.000
+OK: cantidad negativa rechazada con ORA-20020
+OK: ROLLBACK restauro datos y cierre; no altera ventas originales
 ```
 
-Si ya usaste la versión anterior, `install` reconocerá su estructura y te pedirá este comando:
+La modificación usada para demostrar los triggers termina con `ROLLBACK`, así que no cambia las ventas originales. La ejecución normal sí guarda los cierres.
 
-```bash
-bash scripts/run_local.sh reset
-bash scripts/run_local.sh demo
-```
+## 4. Pruebas breves para mostrar al profesor
 
-`reset` **borra los datos y cierres que tengas en `KARETAS_APP`** para cargar la versión nueva. Guarda primero cualquier trabajo propio en ese esquema. No modifica el esquema `KARETAS` ni el archivo original del profesor. En una instalación nueva no necesitas `reset`.
-
-También verás `ORA-20020` como **resultado esperado** de la prueba que intenta registrar una cantidad negativa. La modificación válida utilizada para probar la invalidación del cierre y la auditoría se revierte con `ROLLBACK`; no cambia las ventas originales. La ejecución normal sí guarda los cierres.
-
-Para consultar tú mismo la base, abre SQL*Plus dentro del contenedor:
-
-```bash
-docker exec -it db-karetas-oracle sqlplus '/ as sysdba'
-```
-
-Escribe estas instrucciones en `SQL>` y termina cada una con `;`:
+**Función con parámetro, usada desde SQL:**
 
 ```sql
-ALTER SESSION SET CONTAINER=FREEPDB1;
-ALTER SESSION SET CURRENT_SCHEMA=KARETAS_APP;
-SELECT id_evento, estado, total_vendido, monto_ventas, motivo
-  FROM cierre_evento ORDER BY id_evento;
-SELECT e.nombre_evento, e.genero_musical, l.ciudad, l.capacidad
-  FROM evento e JOIN lugar l ON l.id_lugar=e.id_lugar ORDER BY e.id_evento;
-SELECT id_categoria, cantidad, monto
-  FROM cierre_categoria WHERE id_evento=400 ORDER BY id_categoria;
-SELECT fn_monto_evento(400) FROM dual;
-EXIT;
+SELECT fn_monto_evento(400) AS monto_pulso
+FROM dual;
 ```
 
-Para detener Oracle: `bash scripts/run_local.sh stop`. Para iniciarlo de nuevo: `bash scripts/run_local.sh start`. Los archivos de la base están en `.local-oracle/`, excluidos de Git. No borres esa carpeta si deseas conservar tus resultados. Si necesitas actualizar tu copia desde GitHub, dentro de `db-karetas` ejecuta `git pull origin main` antes de `install`.
+Resultado esperado: `187500000`.
 
-No ejecutes `material_profesor/db-karetas.sql` en `KARETAS_APP`: es un archivo histórico distinto de la base simplificada. Para leer o modificar las reglas empieza por `scripts/02_package.sql`; para las verificaciones mira `scripts/05_demo.sql`.
+**Función sin parámetro:**
+
+```sql
+SELECT fn_pendientes() AS pendientes
+FROM dual;
+```
+
+Después del lote devuelve `3`, porque los tres eventos observados siguen sin un cierre aprobado.
+
+**Procedimiento con parámetro:**
+
+```sql
+BEGIN
+  sp_cerrar_evento(400);
+END;
+/
+```
+
+**Procedimiento sin parámetro y procesamiento masivo:**
+
+```sql
+BEGIN
+  sp_cerrar_pendientes;
+END;
+/
+```
+
+**Resultados guardados:**
+
+```sql
+SELECT e.nombre_evento, l.capacidad, c.total_vendido,
+       c.monto_ventas, c.estado, NVL(c.motivo, 'OK') AS motivo
+FROM cierre_evento c
+JOIN evento e ON e.id_evento = c.id_evento
+JOIN lugar l ON l.id_lugar = e.id_lugar
+ORDER BY e.id_evento;
+```
+
+**Desglose de Pulso Electrónico:**
+
+```sql
+SELECT cb.nombre_categoria, cc.cantidad, cc.monto
+FROM cierre_categoria cc
+JOIN categoria_boleto cb ON cb.id_categoria = cc.id_categoria
+WHERE cc.id_evento = 400
+ORDER BY cc.id_categoria;
+```
+
+## 5. Qué conviene tener abierto al presentar
+
+Mantén abiertas estas tres pestañas:
+
+1. `05_demo.sql`, para ejecutar las pruebas.
+2. `02_package.sql`, para señalar especificación pública, cuerpo, funciones, procedimientos y cursores privados.
+3. `03_triggers.sql`, para mostrar el trigger por fila y el trigger por sentencia.
+
+No necesitas recorrer todo el código. Explica primero el problema y luego muestra una prueba corta. Si algo falla, consulta `USER_ERRORS` y confirma que estás conectado al mismo usuario donde instalaste las tablas.
+
+El SQL original del profesor permanece en `material_profesor/db-karetas.sql` como referencia y no debe ejecutarse encima de esta base simplificada.

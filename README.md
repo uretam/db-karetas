@@ -12,18 +12,11 @@ El resumen queda en `CIERRE_EVENTO`; `CIERRE_CATEGORIA` guarda el desglose. `OBS
 
 ## Ejecutar y comprobar
 
-Se necesita Docker con recursos para Oracle Free (aproximadamente 4 GB de RAM) y Bash; en Windows sirve Ubuntu/WSL2 con Docker Desktop. El contenedor usa Oracle Free 23 y guarda sus archivos en `.local-oracle/`, carpeta ignorada por Git. No se publica un puerto de Oracle ni se pide una contraseña para esta demostración.
+La forma preparada para la exposición usa **Oracle Database y SQL Developer instalados en el PC**. Conéctate con el usuario destinado a Karetas y, en una base vacía, ejecuta con **F5 — Ejecutar script** los archivos `00_base_proyecto.sql` a `04_wrappers.sql` en orden. El archivo `00` crea y carga la base, por lo que se ejecuta una sola vez.
 
-```bash
-bash scripts/run_local.sh install
-bash scripts/run_local.sh demo
-```
+Después abre `scripts/05_demo.sql` y ejecútalo con F5. La salida comprueba **10 eventos: 9 terminados, 6 CERRADO y 3 OBSERVADO**, las 5.200 entradas de Pulso Electrónico, el rechazo de una cantidad negativa y la invalidación temporal de un cierre. La prueba de modificación termina con `ROLLBACK` y no altera las ventas.
 
-`install` crea una vez la base de trabajo en el esquema **KARETAS_APP** e instala los objetos PL/SQL. Puede repetirse sin borrar las ventas ni los cierres. El esquema `KARETAS` anterior, si existe, no se altera. `demo` comprueba **10 eventos: 9 terminados, 6 CERRADO y 3 OBSERVADO**, y las 5.200 entradas del festival electrónico. La prueba temporal de modificación se revierte. Para detener Oracle: `bash scripts/run_local.sh stop`.
-
-Si ya instalaste la versión anterior de `KARETAS_APP`, `install` detectará que requiere renovación. Ejecuta `bash scripts/run_local.sh reset` **solo después de guardar cualquier trabajo propio en ese esquema**: elimina y recrea `KARETAS_APP` con los diez conciertos; no modifica `KARETAS` ni el SQL del profesor. Después ejecuta `demo`.
-
-Consulta [Cómo probar](docs/Como_Probar.md) si necesitas ver los resultados desde SQL*Plus. SQL Developer es opcional: es un cliente, mientras Oracle Database es el servidor que inicia Docker.
+Consulta [Cómo probar](docs/Como_Probar.md) para crear la conexión, instalar, consultar resultados y preparar la demostración en SQL Developer.
 
 ## Archivos del proyecto
 
