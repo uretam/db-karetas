@@ -117,12 +117,29 @@ ORDER BY cc.id_categoria;
 
 ## 5. Qué conviene tener abierto al presentar
 
-Mantén abiertas estas tres pestañas:
+Para la demostración oral mantén abierta esta pestaña:
 
-1. `05_demo.sql`, para ejecutar las pruebas.
-2. `02_package.sql`, para señalar especificación pública, cuerpo, funciones, procedimientos y cursores privados.
-3. `03_triggers.sql`, para mostrar el trigger por fila y el trigger por sentencia.
+1. `06_demo_presentacion.sql`, para ejecutar toda la demostración una vez con F5.
 
-No necesitas recorrer todo el código. Explica primero el problema y luego muestra una prueba corta. Si algo falla, consulta `USER_ERRORS` y confirma que estás conectado al mismo usuario donde instalaste las tablas.
+Deja visible la pestaña **Salida de script**. No necesitas recorrer todo el código: señala cada sección mientras explicas su resultado. Si el profesor pide revisar la implementación, abre `02_package.sql` o `03_triggers.sql`. Si algo falla, consulta `USER_ERRORS` y confirma que estás conectado al mismo usuario donde instalaste las tablas.
 
 El SQL original del profesor permanece en `material_profesor/db-karetas.sql` como referencia y no debe ejecutarse encima de esta base simplificada.
+
+## 6. Demostración breve para la presentación
+
+Abre `scripts/06_demo_presentacion.sql` y ejecútalo completo con **F5**. El bloque muestra los objetos válidos, funciones con y sin parámetros, procedimientos individual y masivo, procesamiento mediante cursor y pruebas de ambos triggers. Al finalizar ejecuta `ROLLBACK`, por lo que no deja modificadas las ventas ni los cierres.
+
+En **Salida de script** deben aparecer, entre otros, estos resultados:
+
+```text
+Objetos validos: 8 de 8
+Evento 400 - monto registrado: $187.500.000
+Evento 400 - entradas vendidas: 5200
+SP_CERRAR_EVENTO(400) -> estado: CERRADO, entradas: 5200, categorias: 3
+Resultado masivo -> CERRADOS: 6, OBSERVADOS: 3
+Cantidad negativa rechazada correctamente: ORA-20020...
+Cierre despues del UPDATE: OBSERVADO
+Registros de auditoria creados: 1
+Despues de ROLLBACK -> estado: CERRADO, entradas: 5200
+Los cambios de la demostracion fueron revertidos.
+```

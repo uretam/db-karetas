@@ -28,6 +28,7 @@ Consulta [Cómo probar](docs/Como_Probar.md) para crear la conexión, instalar, 
 | [`scripts/03_triggers.sql`](scripts/03_triggers.sql) | Validación por fila e historial de operaciones por sentencia. |
 | [`scripts/04_wrappers.sql`](scripts/04_wrappers.sql) | Dos procedimientos y dos funciones independientes que delegan al package. |
 | [`scripts/05_demo.sql`](scripts/05_demo.sql) | Demostración verificable con resultados esperados. |
+| [`scripts/06_demo_presentacion.sql`](scripts/06_demo_presentacion.sql) | Demostración oral de cinco minutos, ejecutable una sola vez con F5 y revertida al finalizar. |
 
 Los documentos de entrega tienen **un formato por finalidad**:
 
