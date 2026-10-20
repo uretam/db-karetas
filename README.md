@@ -32,7 +32,8 @@ Consulta [Cómo probar](docs/Como_Probar.md) para crear la conexión, instalar, 
 Los documentos de entrega tienen **un formato por finalidad**:
 
 - [Informe final (DOCX)](docs/Informe_Final_Evaluacion_2.docx)
-- [Presentación con notas de exposición (PPTX)](docs/Presentacion_Evaluacion_2.pptx)
+- [Presentación limpia para exponer o importar en Canva (PPTX)](docs/Presentacion_Evaluacion_2.pptx)
 - [Guía de estudio para ambos integrantes (DOCX)](docs/Guia_Estudio_Exposicion.docx)
+- [Guion completo y demostración para dos integrantes (DOCX)](docs/Guion_Completo_Presentacion.docx)
 
-La presentación explica el problema, el flujo y por qué se usan procedimientos, funciones, cursores, package y triggers. El informe incorpora el diagrama y el código como anexo. La guía empieza desde los conceptos básicos de Oracle SQL y PL/SQL y propone respuestas para la conversación con el profesor.
+La presentación explica el problema, el flujo y por qué se usan procedimientos, funciones, cursores, package y triggers. El informe incorpora el diagrama y el código como anexo. La guía empieza desde los conceptos básicos de Oracle SQL y PL/SQL. El guion separa la exposición cronometrada, la demostración en SQL Developer y las respuestas para las preguntas del profesor.
