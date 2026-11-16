@@ -10,7 +10,7 @@ inicioDia.setHours(0, 0, 0, 0);
 let cerrados = 0;
 let observados = 0;
 
-for (const evento of K.eventos.find({ fechaEvento: { $lt: inicioDia } }).sort({ _id: 1 })) {
+for (const evento of K.eventos.find({ fechaEvento: { $lt: inicioDia } }).sort({ _id: 1 }).toArray()) {
   const ventasRegistradas = K.ventas.countDocuments({ eventoId: evento._id });
   const desglose = K.ventas.aggregate([
     { $match: { eventoId: evento._id } },
