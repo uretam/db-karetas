@@ -2,8 +2,8 @@
 // No es una traduccion automatica del package PL/SQL; calcula resultados con MongoDB.
 "use strict";
 const K = db.getSiblingDB("karetas_eva3");
-if (K.eventos.countDocuments({}) !== 10) {
-  throw new Error("Primero ejecute mongo/01_carga.js en una base vacia.");
+if (K.eventos.countDocuments({}) === 0) {
+  throw new Error("Primero ejecute la carga de ejemplo o sincronice los datos desde Oracle.");
 }
 const inicioDia = new Date();
 inicioDia.setHours(0, 0, 0, 0);
