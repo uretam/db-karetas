@@ -20,6 +20,8 @@ Se realizan **dos situaciones evaluativas**: informe (40%) y presentacion (60%) 
 | IE3.2.2 — Justifica modelo NoSQL en presentacion | 20% | Diagrama y defensa de embebidos/referencias |
 | IE3.3.2 — Explica operaciones CRUD en el contexto del proyecto | 20% | Demostracion ejecutable y explicacion de su salida |
 
+**Requisito oral adicional informado:** el profesor exige sincronizar datos entre Oracle y MongoDB. La rubrica PDF no especifica el mecanismo; implementaremos Oracle → MongoDB con consultas, transformacion y actualizacion por ID. Consultar [guia de sincronizacion](EVA3_sincronizacion.md).
+
 **La pauta exige que ambos estudiantes comprendan la solucion.** No basta con mostrar un video o capturas: deben poder explicar las consultas y resultados.
 
 ## 2. Estructura del informe exigida en pagina 3
@@ -27,7 +29,7 @@ Se realizan **dos situaciones evaluativas**: informe (40%) y presentacion (60%) 
 1. **Introduccion:** contexto de negocio; problema de cierre de conciertos; objetivo; alcance; tecnologias (Oracle como antecedente, MongoDB y mongosh en EVA3).
 2. **Diferencias entre bases relacionales y no relacionales:** definiciones, ventajas, desventajas, situaciones de aplicacion y ejemplos de industria. Comparacion concreta entre Karetas Oracle y Karetas MongoDB.
 3. **Elaboracion del modelo NoSQL:** tipos de NoSQL (documentos, clave-valor, columnas y grafos); por que se eligio un modelo documental; diagrama de cinco colecciones, campos, arreglos embebidos y referencias.
-4. **Manipulacion CRUD:** insertar, consultar, modificar y eliminar una venta temporal; explicar cada comando e insertar el codigo y el resultado REAL observado en mongosh. Documentar limitaciones y dificultades.
+4. **Manipulacion CRUD y sincronizacion:** insertar, consultar, modificar y eliminar una venta temporal; explicar cada comando con sus resultados REALES. Agregar una subseccion que demuestre Oracle → MongoDB (consulta de origen, transformacion, upsert y actualizacion comprobada del mismo cliente). Documentar limitaciones y dificultades.
 5. **Conclusion:** resultados obtenidos, aporte al negocio, ventajas y mejoras futuras (validadores, controles referenciales, concurrencia y seguridad).
 6. **Anexos:** codigo completo de los scripts, diagrama, y capturas de resultados.
 
@@ -46,6 +48,8 @@ Guardar capturas legibles en una carpeta local, por ejemplo 'evidencias_eva3', m
 | 05 | Ejecutar 04_verificar.js | Los 21 controles terminan en 'VERIFICACION FINAL' |
 | 06 | Consultar cierre del evento 400 | 5200 entradas y $187500000, mas desglose de categorias |
 | 07 | Consultar eventos 100, 300 y 600 | Tres motivos distintos de OBSERVADO |
+| 08 | Ejecutar sincronizador real | Salida Python con documentos nuevos, actualizados y sin cambios |
+| 09 | Consulta de cliente 1 en Oracle y MongoDB antes/despues de un cambio | Mismo dato reflejado en ambos sistemas y restauracion final |
 
 **Consultas de apoyo**, una vez cargada y procesada la base:
 
@@ -65,7 +69,7 @@ Ninguna de estas consultas elimina o modifica documentos.
 2. **Contexto y problema:** conciertos, ventas, aforo, reservas y cierres comerciales.
 3. **Oracle vs. MongoDB:** comparacion razonada; no afirmar que NoSQL siempre es mejor.
 4. **Modelo documental:** cinco colecciones y diagrama con referencias y embebidos.
-5. **Implementacion:** carga de 10 eventos y datos representativos; indices; resultados.
+5. **Implementacion y sincronizacion:** lectura desde Oracle, transformacion y documentos en MongoDB; demostrar que actualizar Oracle cambia MongoDB.
 6. **CRUD y cierre:** demostracion en mongosh con CREATE/READ/UPDATE/DELETE y resultado de Pulso Electronico.
 7. **Conclusiones:** beneficios, limitaciones y mejoras futuras.
 
@@ -93,7 +97,10 @@ No impone claves foraneas como Oracle y aun no incluye todas las validaciones, s
 Antes de considerar EVA3 lista para entregar, comprobar:
 
 - [ ] MongoDB Server y mongosh instalados y conectados.
-- [ ] Los cuatro scripts ejecutados con exito EN MongoDB real.
+- [ ] Acceso autorizado a Oracle con las ocho tablas y un usuario lector con SELECT.
+- [ ] Sincronizador Python ejecutado exitosamente contra Oracle y MongoDB reales.
+- [ ] Cambio temporal de cliente en Oracle reflejado en MongoDB y luego restaurado.
+- [ ] Los scripts CRUD, cierres y verificacion ejecutados en MongoDB real.
 - [ ] Se capturaron las salidas reales (sin resultados simulados ni inventados).
 - [ ] El diagrama corresponde a las colecciones implementadas.
 - [ ] El informe contiene todas las secciones pedidas en pagina 3.
