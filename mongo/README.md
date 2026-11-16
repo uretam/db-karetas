@@ -1,8 +1,8 @@
 # Karetas — Evaluacion Parcial 3 (MongoDB)
 
-Esta carpeta implementa el mismo **caso semestral Karetas** de la Evaluacion 2, ahora mediante un **modelo de documentos NoSQL**. El trabajo anterior en Oracle permanece en `scripts/`; el SQL original del profesor permanece en `material_profesor/`.
+Esta carpeta implementa el mismo **caso semestral Karetas** de EVA2 mediante un **modelo documental NoSQL**. Ahora dispone tanto de **sincronizacion real Oracle → MongoDB**, como de una carga sintetica independiente para las pruebas. El trabajo anterior en Oracle permanece en `scripts/`; el SQL original del profesor permanece en `material_profesor/`.
 
-Los datos del nuevo modelo son **sinteticos y reproducibles**, construidos de acuerdo con las reglas y valores de `scripts/00_base_proyecto.sql`. **No se realiza una exportacion/importacion de una instancia real de Oracle**, ni se afirma que el nuevo sistema compruebe pagos bancarios.
+Los datos del nuevo modelo son **sinteticos y reproducibles**, construidos de acuerdo con las reglas y valores de `scripts/00_base_proyecto.sql`. **El script de carga de ejemplo no exporta datos desde Oracle; el sincronizador Python si consulta una instancia Oracle accesible**, ni se afirma que el nuevo sistema compruebe pagos bancarios.
 
 ## Requisitos
 
@@ -10,7 +10,11 @@ Los datos del nuevo modelo son **sinteticos y reproducibles**, construidos de ac
 - **MongoDB Shell (mongosh)** instalado y disponible en la terminal.
 - Una base de datos **nueva y vacia** llamada `karetas_eva3` (los scripts la seleccionan).
 
-Se puede utilizar el terminal integrado de VS Code, PowerShell o una consola. No es necesario instalar Oracle para esta parte.
+Se puede utilizar el terminal de VS Code o PowerShell. **La ruta sintetica no requiere Oracle, pero la sincronizacion real si.** Consulta [la guia de sincronizacion](../docs/EVA3_sincronizacion.md) para instalar dependencias, configurar acceso de solo lectura a Oracle y demostrar un cambio.
+
+## Ruta de prueba sintetica (sin Oracle)
+
+**No ejecutar la carga sintetica antes de la sincronizacion real sobre la misma base**, salvo que expresamente se vaya a adoptar/reemplazar con la opcion --adoptar-demo. Para la sincronizacion real, utilizar [docs/EVA3_sincronizacion.md](../docs/EVA3_sincronizacion.md).
 
 ## Ejecutar desde la raiz del repositorio
 
@@ -84,4 +88,4 @@ La comprobacion `04_verificar.js` imprime **21 controles** y falla con un mensaj
 
 En `docs/EVA3_guia_entrega.md` se indica como preparar capturas reales desde mongosh, relacionar cada evidencia con los indicadores IE3.1.1–IE3.3.2 y organizar la presentacion de los dos integrantes.
 
-**Estado de validacion:** se comprobo la sintaxis JavaScript de los archivos y se ejecuto su logica completa contra una simulacion local de las operaciones de MongoDB: los 21 controles resultaron correctos. **Todavia falta ejecutar los scripts en un servidor MongoDB real** para considerar la validacion operativa completa.
+**Estado de validacion:** se comprobo la sintaxis JavaScript y su logica contra una simulacion local; los 21 controles resultaron correctos. El sincronizador Python y sus pruebas unitarias se agregaron como siguiente etapa. **Falta ejecutar la integracion con Oracle y MongoDB reales** y capturar evidencia.
