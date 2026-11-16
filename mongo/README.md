@@ -1,43 +1,43 @@
 # Karetas — Evaluacion Parcial 3 (MongoDB)
 
-Esta carpeta implementa el mismo **caso semestral Karetas** de la Evaluacion 2, ahora mediante un **modelo de documentos NoSQL**. El trabajo anterior en Oracle permanece en \`scripts/\`; el SQL original del profesor permanece en \`material_profesor/\`.
+Esta carpeta implementa el mismo **caso semestral Karetas** de la Evaluacion 2, ahora mediante un **modelo de documentos NoSQL**. El trabajo anterior en Oracle permanece en `scripts/`; el SQL original del profesor permanece en `material_profesor/`.
 
-Los datos del nuevo modelo son **sinteticos y reproducibles**, construidos de acuerdo con las reglas y valores de \`scripts/00_base_proyecto.sql\`. **No se realiza una exportacion/importacion de una instancia real de Oracle**, ni se afirma que el nuevo sistema compruebe pagos bancarios.
+Los datos del nuevo modelo son **sinteticos y reproducibles**, construidos de acuerdo con las reglas y valores de `scripts/00_base_proyecto.sql`. **No se realiza una exportacion/importacion de una instancia real de Oracle**, ni se afirma que el nuevo sistema compruebe pagos bancarios.
 
 ## Requisitos
 
 - Un servidor **MongoDB** en funcionamiento, accesible desde la computadora.
 - **MongoDB Shell (mongosh)** instalado y disponible en la terminal.
-- Una base de datos **nueva y vacia** llamada \`karetas_eva3\` (los scripts la seleccionan).
+- Una base de datos **nueva y vacia** llamada `karetas_eva3` (los scripts la seleccionan).
 
 Se puede utilizar el terminal integrado de VS Code, PowerShell o una consola. No es necesario instalar Oracle para esta parte.
 
 ## Ejecutar desde la raiz del repositorio
 
-En una terminal, ubicada en la carpeta \`db-karetas\`:
+En una terminal, ubicada en la carpeta `db-karetas`:
 
-\`\`\`powershell
+```powershell
 mongosh "mongodb://127.0.0.1:27017" --file mongo/01_carga.js
 mongosh "mongodb://127.0.0.1:27017" --file mongo/02_demo_crud.js
 mongosh "mongodb://127.0.0.1:27017" --file mongo/03_procesar_cierres.js
 mongosh "mongodb://127.0.0.1:27017" --file mongo/04_verificar.js
-\`\`\`
+```
 
-**Orden obligatorio:** 01 (carga) → 02 (CRUD) → 03 (cierres) → 04 (verificacion). La carga 01 se ejecuta **una sola vez**; si detecta alguna de sus colecciones, se detiene para no borrar ni sobrescribir datos existentes. La demostracion 02 crea, actualiza y elimina una venta **temporal**; incorpora limpieza defensiva y no deja una venta nueva si termina correctamente. El cierre 03 puede volver a ejecutarse sin duplicar documentos porque usa \`replaceOne\` con \`upsert\`.
+**Orden obligatorio:** 01 (carga) → 02 (CRUD) → 03 (cierres) → 04 (verificacion). La carga 01 se ejecuta **una sola vez**; si detecta alguna de sus colecciones, se detiene para no borrar ni sobrescribir datos existentes. La demostracion 02 crea, actualiza y elimina una venta **temporal**; incorpora limpieza defensiva y no deja una venta nueva si termina correctamente. El cierre 03 puede volver a ejecutarse sin duplicar documentos porque usa `replaceOne` con `upsert`.
 
-Los cuatro scripts trabajan solo sobre \`karetas_eva3\`. No utilizan \`dropDatabase\`, no tocan los archivos de EVA2 y no dependen del esquema del profesor.
+Los cuatro scripts trabajan solo sobre `karetas_eva3`. No utilizan `dropDatabase`, no tocan los archivos de EVA2 y no dependen del esquema del profesor.
 
 ## Modelo documental
 
-| Coleccion | Identidad \`_id\` | Campos principales | Decision |
+| Coleccion | Identidad `_id` | Campos principales | Decision |
 | --- | --- | --- | --- |
-| \`eventos\` | Id numerico de evento | nombre, generoMusical, artistaPrincipal, fechaEvento, recinto, categorias[] | Recinto y categorias **embebidos** para consultar cada evento completo |
-| \`clientes\` | Id numerico de cliente | nombre, apellido, email | Coleccion independiente, con indice unico en email |
-| \`ventas\` | Id numerico de venta | eventoId, clienteId, fechaVenta, detalles[], total | **Referencias** a evento y cliente; detalles comprados **embebidos** |
-| \`reservas\` | Id numerico de reserva | eventoId, clienteId, idBoleto, cantidad, fechaReserva | Separadas de las ventas: reservar no equivale a vender |
-| \`cierres\` | Id numerico de evento | estado, totales, capacidad, motivo, desgloseCategorias[] | Resumen derivado del proceso comercial, uno por evento terminado |
+| `eventos` | Id numerico de evento | nombre, generoMusical, artistaPrincipal, fechaEvento, recinto, categorias[] | Recinto y categorias **embebidos** para consultar cada evento completo |
+| `clientes` | Id numerico de cliente | nombre, apellido, email | Coleccion independiente, con indice unico en email |
+| `ventas` | Id numerico de venta | eventoId, clienteId, fechaVenta, detalles[], total | **Referencias** a evento y cliente; detalles comprados **embebidos** |
+| `reservas` | Id numerico de reserva | eventoId, clienteId, idBoleto, cantidad, fechaReserva | Separadas de las ventas: reservar no equivale a vender |
+| `cierres` | Id numerico de evento | estado, totales, capacidad, motivo, desgloseCategorias[] | Resumen derivado del proceso comercial, uno por evento terminado |
 
-\`\`\`mermaid
+```mermaid
 flowchart LR
   E["eventos (recinto y categorias embebidas)"]
   C["clientes"]
@@ -49,7 +49,7 @@ flowchart LR
   R -->|"eventoId"| E
   R -->|"clienteId"| C
   L -->|"mismo _id de evento"| E
-\`\`\`
+```
 
 **Motivo de la eleccion:** el modelo documental reduce la necesidad de reunir varias tablas para leer la ficha de un concierto o una venta; sin embargo, un cliente tiene muchas ventas y un evento puede acumular miles de compras. Por eso esas entidades no se embeben todas en un solo documento. MongoDB no impone automaticamente claves foraneas entre estas colecciones: la aplicacion debe validar las referencias y reglas del negocio al registrar movimientos.
 
@@ -57,7 +57,7 @@ El precio de cada detalle de compra es una **copia del precio efectivamente regi
 
 ## Resultados esperados
 
-La carga crea 10 conciertos, 3.000 clientes, 6.648 compras y 70 reservas. Una vez ejecutado el proceso de cierre, 9 eventos finalizados tienen resultado: 6 \`CERRADO\`, 3 \`OBSERVADO\`. El evento 1000 es futuro y conserva 200 preventas (500 entradas) sin cerrarse.
+La carga crea 10 conciertos, 3.000 clientes, 6.648 compras y 70 reservas. Una vez ejecutado el proceso de cierre, 9 eventos finalizados tienen resultado: 6 `CERRADO`, 3 `OBSERVADO`. El evento 1000 es futuro y conserva 200 preventas (500 entradas) sin cerrarse.
 
 Para el evento 400 — **Pulso Electronico**:
 
@@ -70,7 +70,7 @@ Para el evento 400 — **Pulso Electronico**:
 
 Los casos observados son: evento 100 (reservas pero ninguna venta), evento 300 (sin categorias de boletos) y evento 600 (2.100 entradas para 2.000 lugares). Las reservas no se suman como ventas.
 
-La comprobacion \`04_verificar.js\` imprime **21 controles** y falla con un mensaje de error si cualquier condicion no se cumple.
+La comprobacion `04_verificar.js` imprime **21 controles** y falla con un mensaje de error si cualquier condicion no se cumple.
 
 ## Dudas frecuentes y limites
 
@@ -82,6 +82,6 @@ La comprobacion \`04_verificar.js\` imprime **21 controles** y falla con un mens
 
 ## Evidencias e informe
 
-En \`docs/EVA3_guia_entrega.md\` se indica como preparar capturas reales desde mongosh, relacionar cada evidencia con los indicadores IE3.1.1–IE3.3.2 y organizar la presentacion de los dos integrantes.
+En `docs/EVA3_guia_entrega.md` se indica como preparar capturas reales desde mongosh, relacionar cada evidencia con los indicadores IE3.1.1–IE3.3.2 y organizar la presentacion de los dos integrantes.
 
 **Estado de validacion:** se comprobo la sintaxis JavaScript de los archivos y se ejecuto su logica completa contra una simulacion local de las operaciones de MongoDB: los 21 controles resultaron correctos. **Todavia falta ejecutar los scripts en un servidor MongoDB real** para considerar la validacion operativa completa.
