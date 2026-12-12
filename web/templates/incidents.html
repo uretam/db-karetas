@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="title"><div><p class="eyebrow">MongoDB Atlas · seguimiento administrativo</p><h1>Incidencias</h1></div></div>
+<p class="hint">Cada ficha se crea desde un cierre OBSERVADO real. El estado comercial se consulta siempre en Oracle; el estado administrativo vive en MongoDB.</p>
+<form method="post" action="{{ url_for('create_incident') }}" class="card inline">
+  <label>Cierre observado
+    <select name="id_evento" required>
+      <option value="">Selecciona un evento</option>
+      {% for e in observed %}<option value="{{ e.id_evento }}">#{{ e.id_evento }} · {{ e.nombre_evento }} — {{ e.motivo }}</option>{% endfor %}
+    </select>
+  </label>
+  <button>Crear ficha</button>
+</form>
+<div class="stack">
+{% for d in docs %}
+  <article class="card">
+    <div class="row">
+      <div><strong>{{ d.oracle.nombre_evento if d.oracle else 'Evento #' ~ d._id }}</strong><small>Evento #{{ d._id }}</small></div>
+      <div class="badges"><span class="badge {{ d.oracle.estado|lower if d.oracle else 'sin_cierre' }}">Oracle: {{ d.oracle.estado if d.oracle else 'SIN CIERRE' }}</span><span class="badge admin">MongoDB: {{ d.estado_administrativo }}</span></div>
+    </div>
+    <p class="reason"><strong>Motivo comercial actual:</strong> {{ (d.oracle.motivo or 'Sin motivo vigente') if d.oracle else 'El cierre ya no existe en Oracle' }}</p>
+    <form method="post" action="{{ url_for('update_incident', event_id=d._id) }}" class="inline">
+      <label>Responsable <input name="responsable" maxlength="100" value="{{ d.responsable }}"></label>
+      <label>Estado administrativo
+        <select name="estado_administrativo">
+          {% for state, label in [('PENDIENTE','Pendiente'),('EN_REVISION','En revisión'),('RESUELTA','Resuelta')] %}
+          <option value="{{ state }}" {% if d.estado_administrativo == state %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button>Guardar cambios</button>
+    </form>
+    <div class="notes">
+      <strong>Observaciones</strong>
+      {% for n in d.observaciones %}<p>{{ n.texto }} <small>{{ n.fecha.strftime('%d-%m-%Y %H:%M') }}</small></p>
+      {% else %}<p class="muted">Sin observaciones.</p>{% endfor %}
+      <form method="post" action="{{ url_for('add_note', event_id=d._id) }}" class="inline">
+        <label class="grow">Nueva observación <input name="observacion" maxlength="500" required></label>
+        <button class="secondary">Agregar</button>
+      </form>
+    </div>
+    <form method="post" action="{{ url_for('delete_incident', event_id=d._id) }}">
+      <button class="text-button" data-confirm="¿Eliminar esta ficha de MongoDB?">Eliminar ficha</button>
+    </form>
+  </article>
+{% else %}<p class="empty">No hay fichas de seguimiento.</p>{% endfor %}
+</div>
+{% endblock %}

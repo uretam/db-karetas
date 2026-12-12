@@ -76,13 +76,18 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
   END fn_cantidad_pendientes;
 
   PROCEDURE sp_cerrar_evento(p_id_evento IN evento.id_evento%TYPE) IS
+    TYPE t_metricas IS VARRAY(2) OF NUMBER;
+    TYPE t_resumen IS RECORD (total NUMBER, monto NUMBER, categorias NUMBER);
+    v_resumen t_resumen;
+    v_metricas t_metricas;
+    v_sumatoria t_metricas := t_metricas(0, 0);
+    v_categoria c_categorias%ROWTYPE;
     v_boletos NUMBER;
     v_detalles NUMBER;
     v_incorrectos NUMBER;
     v_capacidad lugar.capacidad%TYPE;
     v_total NUMBER;
     v_monto NUMBER;
-    v_categorias NUMBER := 0;
     v_ya_existe NUMBER;
     v_estado VARCHAR2(12);
     v_motivo VARCHAR2(200);
@@ -101,6 +106,9 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
 
     v_total := fn_total_vendido(p_id_evento);
     v_monto := fn_monto_ventas(p_id_evento);
+    v_resumen.total := v_total;
+    v_resumen.monto := v_monto;
+    v_resumen.categorias := 0;
     IF v_boletos = 0 THEN
       v_estado := 'OBSERVADO'; v_motivo := 'Evento sin boletos configurados';
     ELSIF v_detalles = 0 THEN
@@ -122,13 +130,13 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
         (id_evento, estado, total_vendido, monto_ventas, total_categorias,
          motivo, fecha_proceso, usuario_proceso)
       VALUES
-        (p_id_evento, v_estado, v_total, v_monto, 0,
+        (p_id_evento, v_estado, v_resumen.total, v_resumen.monto, 0,
          v_motivo, SYSTIMESTAMP, USER);
     ELSE
       UPDATE cierre_evento
          SET estado = v_estado,
-             total_vendido = v_total,
-             monto_ventas = v_monto,
+             total_vendido = v_resumen.total,
+             monto_ventas = v_resumen.monto,
              motivo = v_motivo,
              fecha_proceso = SYSTIMESTAMP,
              usuario_proceso = USER
@@ -136,21 +144,45 @@ CREATE OR REPLACE PACKAGE BODY pkg_cierre_eventos AS
     END IF;
 
     DELETE FROM cierre_categoria WHERE id_evento = p_id_evento;
-    FOR r IN c_categorias(p_id_evento) LOOP
+    OPEN c_categorias(p_id_evento);
+    LOOP
+      FETCH c_categorias INTO v_categoria;
+      EXIT WHEN c_categorias%NOTFOUND;
+      -- Acumula entradas e ingresos por categoria para conciliar con la cabecera.
+      v_metricas := t_metricas(v_categoria.cantidad, v_categoria.monto);
+      FOR i IN 1 .. v_metricas.COUNT LOOP
+        v_sumatoria(i) := v_sumatoria(i) + v_metricas(i);
+      END LOOP;
       INSERT INTO cierre_categoria(id_evento,id_categoria,cantidad,monto)
-      VALUES(p_id_evento,r.id_categoria,r.cantidad,r.monto);
-      v_categorias := v_categorias + 1;
+      VALUES(p_id_evento,v_categoria.id_categoria,v_categoria.cantidad,v_categoria.monto);
+      v_resumen.categorias := v_resumen.categorias + 1;
     END LOOP;
+    CLOSE c_categorias;
+    IF v_sumatoria(1) != v_resumen.total OR
+       v_sumatoria(2) != v_resumen.monto THEN
+      RAISE_APPLICATION_ERROR(-20021, 'Desglose no coincide con el cierre');
+    END IF;
     UPDATE cierre_evento
-       SET total_categorias = v_categorias
+       SET total_categorias = v_resumen.categorias
      WHERE id_evento = p_id_evento;
+  EXCEPTION WHEN OTHERS THEN
+    IF c_categorias%ISOPEN THEN CLOSE c_categorias; END IF;
+    RAISE;
   END sp_cerrar_evento;
 
   PROCEDURE sp_cerrar_pendientes IS
+    v_pendiente c_pendientes%ROWTYPE;
   BEGIN
-    FOR r IN c_pendientes LOOP
-      sp_cerrar_evento(r.id_evento);
+    OPEN c_pendientes;
+    LOOP
+      FETCH c_pendientes INTO v_pendiente;
+      EXIT WHEN c_pendientes%NOTFOUND;
+      sp_cerrar_evento(v_pendiente.id_evento);
     END LOOP;
+    CLOSE c_pendientes;
+  EXCEPTION WHEN OTHERS THEN
+    IF c_pendientes%ISOPEN THEN CLOSE c_pendientes; END IF;
+    RAISE;
   END sp_cerrar_pendientes;
 END pkg_cierre_eventos;
 /

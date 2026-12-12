@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="title"><div><p class="eyebrow">Oracle · procedimientos almacenados</p><h1>Cierres comerciales</h1></div></div>
+<p class="hint">Los resultados y motivos son calculados por PKG_CIERRE_EVENTOS. Un cierre individual puede reprocesar un evento; el masivo procesa los pendientes.</p>
+<div class="actions">
+  <form method="post" action="{{ url_for('run_closing') }}" class="card inline">
+    <input type="hidden" name="mode" value="individual">
+    <label>ID del evento <input name="id_evento" type="number" min="1" required placeholder="Ej. 600"></label>
+    <button>Ejecutar cierre individual</button>
+  </form>
+  <form method="post" action="{{ url_for('run_closing') }}" class="card inline">
+    <input type="hidden" name="mode" value="masivo">
+    <button class="secondary" data-confirm="¿Ejecutar los cierres pendientes en Oracle?">Ejecutar pendientes</button>
+  </form>
+</div>
+<div class="stack">
+{% for c in closings %}
+  <article class="card">
+    <div class="row"><div><strong>{{ c.nombre_evento }}</strong><small>Evento #{{ c.id_evento }} · {{ c.fecha_proceso.strftime('%d-%m-%Y %H:%M') }}</small></div><span class="badge {{ c.estado|lower }}">{{ c.estado }}</span></div>
+    <div class="stats"><span>Entradas <strong>{{ "{:,}".format(c.total_vendido)|replace(",", ".") }}</strong></span><span>Ingresos <strong>&#36;{{ "{:,}".format(c.monto_ventas)|replace(",", ".") }}</strong></span><span>Categorías <strong>{{ c.total_categorias }}</strong></span></div>
+    {% if c.motivo %}<p class="reason"><strong>Motivo:</strong> {{ c.motivo }}</p>{% endif %}
+    <details><summary>Desglose por categoría</summary>
+      <div class="table-scroll"><table><thead><tr><th>Categoría</th><th>Cantidad</th><th>Monto</th></tr></thead><tbody>
+      {% for d in by_event.get(c.id_evento, []) %}
+        <tr><td>{{ d.nombre_categoria }}</td><td>{{ "{:,}".format(d.cantidad)|replace(",", ".") }}</td><td>&#36;{{ "{:,}".format(d.monto)|replace(",", ".") }}</td></tr>
+      {% else %}<tr><td colspan="3">Sin ventas por categoría.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </details>
+  </article>
+{% else %}<p class="empty">Todavía no hay cierres en Oracle.</p>{% endfor %}
+</div>
+{% endblock %}

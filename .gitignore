@@ -1,2 +1,6 @@
 .local-oracle/
 *.log
+__pycache__/
+.venv/
+.env
+web/.env

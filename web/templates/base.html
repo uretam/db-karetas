@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Karetas · Administración</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+  <header><div class="wrap header">
+    <div><strong>KARETAS</strong><span class="subtitle">Cierres comerciales</span></div>
+    <nav aria-label="Principal">
+      <a href="{{ url_for('events') }}" {% if section == 'events' %}aria-current="page"{% endif %}>Eventos</a>
+      <a href="{{ url_for('closings') }}" {% if section == 'closings' %}aria-current="page"{% endif %}>Cierres comerciales</a>
+      <a href="{{ url_for('incidents') }}" {% if section == 'incidents' %}aria-current="page"{% endif %}>Seguimiento</a>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="notice {{ category }}" role="alert">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body></html>
