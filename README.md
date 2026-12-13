@@ -2,6 +2,8 @@
 
 > Evaluación final: la aplicación Flask está en [web/README.md](web/README.md). Esta rama conserva los trabajos de las evaluaciones anteriores.
 
+La copia independiente para exponer sin conexiones está en [demo_local/index.html](demo_local/index.html), con un recorrido breve en [demo_local/GUIA.md](demo_local/GUIA.md). Es una simulación identificada como tal; la aplicación Flask es la que utiliza las bases reales.
+
 Proyecto de BDY1103, Evaluación Parcial 2. Integrantes: Maximiliano Ureta y Francisco Ramirez (004D). La pregunta de negocio es: **¿qué eventos terminados tienen un cierre comercial confiable y cuáles requieren revisión?**
 
 El proyecto usa una base de trabajo de ocho tablas y diez conciertos de electrónica, techno, house, indie, jazz, cumbia, folk pop, synthpop y música urbana. Cada concierto tiene género, artista, fecha, recinto, ciudad, aforo, categorías y precios propios. Conservamos sin modificar la base entregada por el profesor en [`material_profesor/db-karetas.sql`](material_profesor/db-karetas.sql). Ese archivo tiene 4.699 líneas, 3.721 instrucciones `INSERT` y 3.057 inserciones de reservas; se archiva como referencia. Los eventos, recintos, artistas, clientes y ventas de esta versión son sintéticos.

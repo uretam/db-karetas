@@ -10,6 +10,8 @@ Oracle contiene el catálogo, las ventas y los cierres comerciales. La web llama
 4. Configura las variables de web/.env.example en tu sesión de PowerShell. Ejemplo: ORACLE_USER, ORACLE_PASSWORD, ORACLE_DSN, MONGO_URI, MONGO_DB y FLASK_SECRET_KEY. El archivo .env.example es solo una referencia; Flask no lo lee automáticamente.
 5. Ejecuta python web\app.py y abre http://127.0.0.1:5000.
 
+Antes de abrir el panel puedes ejecutar python web\diagnostico.py. Es una comprobación de solo lectura: consulta la conectividad, cuenta los eventos y cierres, revisa los objetos PL/SQL y hace ping a Atlas. Si informa un objeto INVALID, recompila los scripts 02–04 y revisa la salida de SQL Developer. La prueba no sustituye el recorrido completo de la interfaz.
+
 Las credenciales nunca deben ir en Git. Si una conexión falla, la pantalla muestra el error. Mantén Oracle y Atlas accesibles mientras uses el panel.
 
 ## Demostración reproducible
