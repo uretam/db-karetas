@@ -1,7 +1,7 @@
 -- Base de trabajo Karetas: diez conciertos ficticios en ciudades chilenas.
 -- Los nombres, artistas, recintos y clientes son sintéticos. Capacidades y ventas
 -- están elegidas para demostrar cierres reales y tres situaciones de revisión.
--- Se instala una sola vez en KARETAS_APP; el SQL del profesor sigue intacto.
+-- Se instala una sola vez en un esquema vacio destinado al proyecto Karetas.
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET SQLBLANKLINES ON
 SET DEFINE OFF
