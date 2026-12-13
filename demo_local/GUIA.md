@@ -2,7 +2,7 @@
 
 ## Preparación
 
-1. Copia karetas-demo-local.html a un pendrive.
+1. Copia index.html a un pendrive.
 2. En el PC de la sala, abre el archivo con doble clic en Chrome, Edge o Firefox. No requiere instalar Python, Oracle, MongoDB ni conexión a Internet.
 3. Si ya hiciste una práctica en ese mismo navegador, pulsa **Restablecer demostración** al final de la página.
 

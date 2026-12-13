@@ -1,8 +1,12 @@
-# Karetas — cierre comercial de conciertos
+# Karetas — evaluación final transversal BDY1103
 
 > Evaluación final: la aplicación Flask está en [web/README.md](web/README.md). Esta rama conserva los trabajos de las evaluaciones anteriores.
 
 La copia independiente para exponer sin conexiones está en [demo_local/index.html](demo_local/index.html), con un recorrido breve en [demo_local/GUIA.md](demo_local/GUIA.md). Es una simulación identificada como tal; la aplicación Flask es la que utiliza las bases reales.
+
+Para comprobar la aplicación real en el computador del estudiante, configura las variables indicadas en web/README.md y ejecuta python web/diagnostico.py. Ese diagnóstico consulta Oracle y Atlas sin modificar datos. La compilación y la demostración real de PL/SQL siguen requiriendo una instancia Oracle accesible.
+
+## Trabajo previo: Evaluación Parcial 2
 
 Proyecto de BDY1103, Evaluación Parcial 2. Integrantes: Maximiliano Ureta y Francisco Ramirez (004D). La pregunta de negocio es: **¿qué eventos terminados tienen un cierre comercial confiable y cuáles requieren revisión?**
 
