@@ -7,10 +7,10 @@ Oracle contiene el catálogo, las ventas y los cierres comerciales. La web llama
 1. Usa Python 3.11 a 3.13. En PowerShell, desde la raíz del repositorio: py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r web\requirements.txt. Ajusta 3.12 a tu versión instalada.
 2. Prepara Oracle con scripts/00_base_proyecto.sql solo si el esquema está vacío. Este archivo crea y carga tablas; no lo ejecutes sobre datos existentes. En un esquema que ya tenga la base, ejecuta en SQL Developer con F5 scripts/01_schema.sql, 02_package.sql, 03_triggers.sql y 04_wrappers.sql, en ese orden. Los archivos 01–04 crean o reemplazan objetos del proyecto sin borrar los cierres. Comprueba los errores de compilación mostrados por SQL Developer.
 3. En MongoDB Atlas, crea un usuario con acceso de lectura y escritura a la base que usarás, habilita el acceso de red desde tu computador y copia la URI de conexión. La aplicación crea la colección incidencias_cierre al registrar la primera ficha.
-4. Configura las variables de web/.env.example en tu sesión de PowerShell. Ejemplo: ORACLE_USER, ORACLE_PASSWORD, ORACLE_DSN, MONGO_URI, MONGO_DB y FLASK_SECRET_KEY. El archivo .env.example es solo una referencia; Flask no lo lee automáticamente.
-5. Ejecuta python web\app.py y abre http://127.0.0.1:5000.
+4. Desde la raíz del repositorio, copia la configuración: Copy-Item web\.env.example web\.env. Abre web\.env y reemplaza los valores de ORACLE_USER, ORACLE_PASSWORD, ORACLE_DSN, MONGO_URI, MONGO_DB y FLASK_SECRET_KEY por los de tu equipo. No pongas comillas alrededor de los valores. El archivo web\.env está ignorado por Git; las variables definidas en PowerShell tienen prioridad.
+5. Ejecuta python web\diagnostico.py. Si ambas conexiones y los objetos Oracle están disponibles, ejecuta python web\app.py y abre http://127.0.0.1:5000.
 
-Antes de abrir el panel puedes ejecutar python web\diagnostico.py. Es una comprobación de solo lectura: consulta la conectividad, cuenta los eventos y cierres, revisa los objetos PL/SQL y hace ping a Atlas. Si informa un objeto INVALID, recompila los scripts 02–04 y revisa la salida de SQL Developer. La prueba no sustituye el recorrido completo de la interfaz.
+El diagnóstico es de solo lectura: consulta la conectividad, cuenta los eventos y cierres, revisa los objetos PL/SQL y hace ping a Atlas. Si informa un objeto INVALID, recompila los scripts 02–04 y revisa la salida de SQL Developer. La prueba no sustituye el recorrido completo de la interfaz.
 
 Las credenciales nunca deben ir en Git. Si una conexión falla, la pantalla muestra el error. Mantén Oracle y Atlas accesibles mientras uses el panel.
 

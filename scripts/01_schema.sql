@@ -1,4 +1,4 @@
--- Objetos propios de la evaluacion 2. Seguro de repetir: no borra cierres existentes.
+-- Tablas y secuencia del cierre comercial. Seguro de repetir: no borra cierres existentes.
 -- Ejecutar conectado al esquema KARETAS_APP (ver README).
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET SQLBLANKLINES ON

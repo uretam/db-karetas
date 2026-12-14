@@ -1,11 +1,31 @@
 """Panel administrativo académico de Karetas. Oracle conserva el cierre comercial."""
 import os
 from datetime import datetime, timezone
+from functools import lru_cache
+from pathlib import Path
 
 import oracledb
 from flask import Flask, flash, redirect, render_template, request, url_for
 from pymongo import MongoClient
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
+
+
+def load_local_env():
+    """Carga web/.env si existe; las variables ya definidas tienen prioridad."""
+    path = Path(__file__).with_name(".env")
+    if not path.exists():
+        return
+    allowed = {
+        "ORACLE_USER", "ORACLE_PASSWORD", "ORACLE_DSN",
+        "MONGO_URI", "MONGO_DB", "FLASK_SECRET_KEY",
+    }
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, separator, value = line.strip().partition("=")
+        if separator and key in allowed:
+            os.environ.setdefault(key, value.strip())
+
+
+load_local_env()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "solo-desarrollo-local")
@@ -23,11 +43,17 @@ def oracle():
     )
 
 
+@lru_cache(maxsize=1)
+def mongo_client(uri):
+    client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+    client.admin.command("ping")
+    return client
+
+
 def collection():
     if not os.getenv("MONGO_URI") or not os.getenv("MONGO_DB"):
         raise RuntimeError("Falta configuración MongoDB: MONGO_URI o MONGO_DB")
-    client = MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=5000)
-    client.admin.command("ping")
+    client = mongo_client(os.environ["MONGO_URI"])
     return client[os.environ["MONGO_DB"]]["incidencias_cierre"]
 
 
@@ -188,6 +214,8 @@ def create_incident():
             "creado_en": datetime.now(timezone.utc),
         })
         flash("Ficha creada en MongoDB Atlas.", "ok")
+    except DuplicateKeyError:
+        flash("Ya existe una ficha para ese cierre.", "error")
     except (ValueError, RuntimeError, oracledb.Error, PyMongoError) as exc:
         flash(friendly_error(exc), "error")
     return redirect(url_for("incidents"))
