@@ -1,41 +1,67 @@
 {% extends "base.html" %}
+{% from "event_ui.html" import status, meter %}
 {% block content %}
-<section id="eventos">
-  <div class="heading">
+<section id="catalog">
+  <div class="page-heading">
     <div>
-      <p class="eyebrow">Oracle · catálogo</p>
       <h1>Eventos</h1>
-      <p class="sub">Conciertos, recintos, capacidad y ventas registradas en Oracle.</p>
+      <p>Ventas, aforo y pendientes de cada concierto.</p>
     </div>
-    {% if events is not none %}<span class="pill">{{ events|length }} conciertos</span>{% endif %}
+    <form method="post" action="{{ url_for('run_closing') }}" data-confirm="¿Ejecutar los cierres pendientes en Oracle?">
+      <input type="hidden" name="mode" value="masivo">
+      <button class="primary" {% if events is none %}disabled{% endif %}>Ejecutar cierres pendientes</button>
+    </form>
   </div>
   {% if events is not none %}
-  <div class="table-box">
-    <table>
+    {% set review = events|selectattr('grupo_catalogo', 'equalto', 'review')|list %}
+    {% set upcoming = events|selectattr('grupo_catalogo', 'equalto', 'upcoming')|list %}
+    {% set closed = events|selectattr('grupo_catalogo', 'equalto', 'closed')|list %}
+  <div class="portfolio">
+    <span><strong>{{ events|length }}</strong> eventos</span>
+    <span><strong>{{ review|length }}</strong> por revisar</span>
+    <span><strong>{{ upcoming|length }}</strong> próximos</span>
+    <span><strong>&#36;{{ closed|sum(attribute='monto_ventas')|numero }}</strong> ingresos de eventos cerrados</span>
+  </div>
+  <div class="catalog-tools">
+    <div class="filters" aria-label="Filtrar eventos">
+      {% for key, label, count in [('all', 'Todos', events|length), ('review', 'Por revisar', review|length), ('upcoming', 'Próximos', upcoming|length), ('closed', 'Cerrados', closed|length)] %}
+      <button type="button" data-filter="{{ key }}" aria-pressed="{{ 'true' if key == 'all' else 'false' }}">{{ label }} <span class="count">{{ count }}</span></button>
+      {% endfor %}
+    </div>
+    <label class="search">
+      <span class="sr-only">Buscar evento, artista o ciudad</span>
+      <input type="search" id="search" placeholder="Buscar evento, artista o ciudad">
+    </label>
+  </div>
+  {% endif %}
+  <div class="table-scroll">
+    <table class="event-table">
       <thead>
         <tr>
-          <th>Concierto</th><th>Fecha</th><th>Recinto</th>
-          <th class="num">Capacidad</th><th class="num">Vendidas</th>
-          <th class="num">Ingresos</th><th>Estado comercial</th>
+          <th>Evento</th><th>Entradas / aforo</th><th>Recinto</th><th>Artista</th>
+          <th class="money">Ingresos</th><th>Estado</th><th><span class="sr-only">Acciones</span></th>
         </tr>
       </thead>
-      <tbody id="event-list">
-      {% for event in events %}
-        <tr>
-          <td><strong>{{ event.nombre_evento }}</strong><small>{{ event.artista_principal }} · #{{ event.id_evento }}</small></td>
-          <td>{{ event.fecha.strftime('%d-%m-%Y') }}</td>
-          <td>{{ event.nombre_lugar }}<small>{{ event.ciudad }}</small></td>
-          <td class="num">{{ event.capacidad|numero }}</td>
-          <td class="num">{{ event.entradas_vendidas|numero }}</td>
-          <td class="num">${{ event.ingresos_registrados|numero }}</td>
-          <td><span class="badge {{ event.estado_comercial|lower if event.estado_comercial else '' }}">{{ event.estado_comercial or 'SIN CIERRE' }}</span></td>
+      <tbody>
+        {% for event in events or [] %}
+        <tr data-group="{{ event.grupo_catalogo }}" data-search="{{ event.nombre_evento }} {{ event.artista_principal }} {{ event.ciudad }}">
+          <td>
+            <span class="event-name">{{ event.nombre_evento }}</span>
+            <small>{{ event.fecha.strftime('%d-%m-%Y') }} · {{ event.ciudad }}</small>
+          </td>
+          <td>{{ event.entradas_vendidas|numero }} / {{ event.capacidad|numero }}{{ meter(event) }}</td>
+          <td>{{ event.nombre_lugar }}</td>
+          <td>{{ event.artista_principal }}</td>
+          <td class="money">&#36;{{ event.ingresos_registrados|numero }}</td>
+          <td>{{ status(event.estado_comercial) }}</td>
+          <td><a class="button" href="{{ url_for('event_detail', event_id=event.id_evento) }}" aria-label="Abrir {{ event.nombre_evento }}">Abrir evento</a></td>
         </tr>
-      {% else %}
-        <tr><td colspan="7">No hay eventos registrados.</td></tr>
-      {% endfor %}
+        {% endfor %}
+        <tr id="empty-events" {% if events %}hidden{% endif %}>
+          <td colspan="7" class="empty">{{ 'El catálogo requiere conexión con Oracle.' if events is none else 'No hay eventos en esta vista.' }}</td>
+        </tr>
       </tbody>
     </table>
   </div>
-  {% endif %}
 </section>
 {% endblock %}

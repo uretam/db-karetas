@@ -16,6 +16,20 @@ CIERRE = {
     "total_categorias": 2,
     "fecha_proceso": datetime(2026, 12, 1),
 }
+EVENTO = {
+    **CIERRE,
+    "artista_principal": "Sombra Norte",
+    "genero_musical": "Urbano",
+    "fecha": datetime(2026, 11, 15),
+    "nombre_lugar": "Arena Litoral",
+    "ciudad": "Viña del Mar",
+    "capacidad": 2000,
+    "entradas_vendidas": 2100,
+    "ingresos_registrados": 75000000,
+    "estado_comercial": CIERRE["estado"],
+    "grupo_catalogo": "review",
+}
+CATEGORIA = {"nombre_categoria": "General", "precio": 28000, "cantidad": 1500, "monto": 42000000}
 
 
 class Result:
@@ -30,6 +44,9 @@ class MemoryCollection:
 
     def find(self):
         return self
+
+    def find_one(self, selector):
+        return self.docs.get(selector["_id"])
 
     def sort(self, *args):
         return list(self.docs.values())
@@ -88,6 +105,10 @@ class OracleConnection:
 
 
 def query(sql, binds=None):
+    if "FROM evento e JOIN lugar l" in sql:
+        return [EVENTO] if not binds or binds["id"] == EVENTO["id_evento"] else []
+    if "FROM boleto b JOIN categoria_boleto" in sql or "FROM cierre_categoria cc JOIN" in sql:
+        return [CATEGORIA]
     if "WHERE c.id_evento=:id" in sql:
         return [CIERRE] if binds["id"] == 600 else []
     if "WHERE c.estado='OBSERVADO'" in sql:
@@ -139,6 +160,25 @@ class WebRoutesTest(unittest.TestCase):
     def test_cannot_create_without_observed_oracle_closing(self):
         self.client.post("/incidencias", data={"id_evento": "1000"})
         self.assertEqual(self.collection.docs, {})
+
+    def test_catalog_opens_event_and_follows_incident_actions(self):
+        catalog = self.client.get("/").get_data(as_text=True)
+        self.assertIn('href="/eventos/600"', catalog)
+        self.assertIn('data-group="review"', catalog)
+        self.assertIn("75.000.000", catalog)
+        detail = self.client.get("/eventos/600").get_data(as_text=True)
+        self.assertIn("Entradas vendidas superan la capacidad", detail)
+        sales = self.client.get("/eventos/600?vista=ventas").get_data(as_text=True)
+        self.assertIn("General", sales)
+        self.assertIn("42.000.000", sales)
+
+        response = self.client.post("/incidencias", data={
+            "id_evento": "600", "desde_evento": "1",
+        }, follow_redirects=True)
+        self.assertEqual(response.request.path, "/eventos/600")
+        self.assertIn(b"Abrir ficha", response.data)
+        self.assertIn(b"OBSERVADO", response.data)
+        self.assertEqual(self.calls, [])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,59 @@
+{% from "event_ui.html" import status %}
+{% set labels = {'PENDIENTE': 'Pendiente', 'EN_REVISION': 'En revisión', 'RESUELTA': 'Resuelta'} %}
+<article class="issue">
+  <div class="issue-head">
+    <span class="issue-id">Ficha #{{ doc._id }}</span>
+    <span class="admin-state {{ doc.estado_administrativo }}">{{ labels.get(doc.estado_administrativo, doc.estado_administrativo) }}</span>
+    <span class="commercial-label">
+      {% if oracle_available is defined and not oracle_available %}
+      <span class="status">ORACLE NO DISPONIBLE</span>
+      {% else %}
+      {{ status(official_status) }}
+      {% endif %}
+    </span>
+  </div>
+  {% if not from_event %}
+  <h3><a class="quiet" href="{{ url_for('event_detail', event_id=doc._id, vista='incidencias') }}">{{ doc.oracle.nombre_evento if doc.oracle else 'Evento #' ~ doc._id }}</a></h3>
+  {% endif %}
+  {% if official_reason and not from_event %}<p>{{ official_reason }}</p>{% endif %}
+  <p>Responsable · {{ doc.responsable or 'Sin asignar' }}</p>
+  <details class="timeline">
+    <summary>Abrir ficha</summary>
+    <form method="post" action="{{ url_for('update_incident', event_id=doc._id) }}">
+      {% if from_event %}<input type="hidden" name="desde_evento" value="1">{% endif %}
+      <div class="form-grid">
+        <label>Responsable <input name="responsable" maxlength="100" value="{{ doc.responsable or '' }}"></label>
+        <label>Estado administrativo
+          <select name="estado_administrativo">
+            {% for state, label in labels.items() %}
+            <option value="{{ state }}" {% if doc.estado_administrativo == state %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <button class="primary">Guardar cambios</button>
+    </form>
+    <div class="timeline">
+      <h3>Observaciones</h3>
+      {% if doc.observaciones %}
+      <ol>
+        {% for note in doc.observaciones %}
+        <li>{{ note.texto }}{% if note.fecha %}<small>{{ note.fecha.strftime('%d-%m-%Y %H:%M') }}</small>{% endif %}</li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p>Sin observaciones.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('add_note', event_id=doc._id) }}">
+        {% if from_event %}<input type="hidden" name="desde_evento" value="1">{% endif %}
+        <label>Nueva observación <input name="observacion" maxlength="500" required></label>
+        <button>Agregar</button>
+      </form>
+    </div>
+  </details>
+  <form class="issue-delete" method="post" action="{{ url_for('delete_incident', event_id=doc._id) }}"
+        data-confirm="¿Eliminar esta ficha de MongoDB Atlas?">
+    {% if from_event %}<input type="hidden" name="desde_evento" value="1">{% endif %}
+    <button class="quiet danger">Eliminar ficha</button>
+  </form>
+</article>

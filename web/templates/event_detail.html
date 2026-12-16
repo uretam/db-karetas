@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "event_ui.html" import status, meter, closing_table %}
+{% block content %}
+<section id="detail">
+  <a class="back" href="{{ url_for('events') }}">Volver a eventos</a>
+  <div class="event-head">
+    <div>
+      <div class="title-line"><h1>{{ event.nombre_evento }}</h1>{{ status(event.estado_comercial) }}</div>
+      <p>{{ event.artista_principal }} · {{ event.fecha.strftime('%d-%m-%Y') }} · {{ event.ciudad }}</p>
+    </div>
+  </div>
+  <nav class="event-tabs" aria-label="Datos del evento">
+    {% for key, label in [('resumen', 'Resumen'), ('ventas', 'Ventas y cierre'), ('incidencias', 'Incidencias')] %}
+    <a href="{{ url_for('event_detail', event_id=event.id_evento, vista=key) }}"{% if view == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if event.motivo %}
+  <div class="notice">
+    <div><strong>Cierre observado</strong><p>{{ event.motivo }}</p></div>
+    {% if view != 'incidencias' %}
+    <a class="quiet" href="{{ url_for('event_detail', event_id=event.id_evento, vista='incidencias') }}">Ver incidencias</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if view == 'resumen' %}
+  <div class="summary-grid">
+    <section class="surface">
+      <div class="section-heading">
+        <h2>Resultado del evento</h2>
+        <a class="quiet" href="{{ url_for('event_detail', event_id=event.id_evento, vista='ventas') }}">Ver detalle</a>
+      </div>
+      <div class="balance-line">
+        <div><span>Ingresos por entradas</span><small>Ventas registradas en Oracle</small></div>
+        <strong class="positive">&#36;{{ event.ingresos_registrados|numero }}</strong>
+      </div>
+      <dl class="facts">
+        <div><dt>Entradas vendidas</dt><dd>{{ event.entradas_vendidas|numero }}</dd></div>
+        {% if event.fecha_proceso %}
+        <div><dt>Último cierre</dt><dd>{{ event.fecha_proceso.strftime('%d-%m-%Y %H:%M') }}</dd></div>
+        <div><dt>Ingresos al cierre</dt><dd>&#36;{{ event.monto_ventas|numero }}</dd></div>
+        <div><dt>Categorías al cierre</dt><dd>{{ event.total_categorias|numero }}</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+    <section class="surface">
+      <div class="section-heading"><h2>Datos del concierto</h2></div>
+      <dl class="facts">
+        <div><dt>Recinto</dt><dd>{{ event.nombre_lugar }}</dd></div>
+        <div><dt>Ciudad</dt><dd>{{ event.ciudad }}</dd></div>
+        <div><dt>Fecha</dt><dd>{{ event.fecha.strftime('%d-%m-%Y') }}</dd></div>
+        <div><dt>Género</dt><dd>{{ event.genero_musical }}</dd></div>
+        <div><dt>Artista</dt><dd>{{ event.artista_principal }}</dd></div>
+        <div><dt>Aforo autorizado</dt><dd>{{ event.capacidad|numero }} personas</dd></div>
+      </dl>
+      <div class="occupancy">
+        <div class="occupancy-line"><span>Entradas vendidas</span><strong>{{ event.entradas_vendidas|numero }}</strong></div>
+        {{ meter(event) }}
+        <div class="caption"><span>{{ event|aforo }}% del aforo</span></div>
+      </div>
+    </section>
+  </div>
+  <div class="next-step">
+    <div><h3>Revisión del cierre</h3><p>Oracle valida y procesa el cierre comercial del evento.</p></div>
+    <form method="post" action="{{ url_for('run_closing') }}">
+      <input type="hidden" name="mode" value="individual">
+      <input type="hidden" name="id_evento" value="{{ event.id_evento }}">
+      <input type="hidden" name="desde_evento" value="1">
+      <button class="primary">Verificar y cerrar evento</button>
+    </form>
+  </div>
+  {% elif view == 'ventas' %}
+    {% if sales is not none %}
+    <section class="surface sales-block">
+      <div class="section-heading"><h2>Ventas de entradas</h2></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Categoría</th><th class="money">Precio de lista</th><th class="money">Vendidas</th><th class="money">Ingresos</th></tr></thead>
+          <tbody>
+            {% for category in sales %}
+            <tr>
+              <td>{{ category.nombre_categoria }}</td><td class="money">&#36;{{ category.precio|numero }}</td>
+              <td class="money">{{ category.cantidad|numero }}</td><td class="money">&#36;{{ category.monto|numero }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">Sin categorías de entradas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+    {% if closing_categories is not none %}
+    <section class="surface">
+      <div class="section-heading"><h2>Desglose del cierre por categoría</h2></div>
+      {{ closing_table(closing_categories) }}
+      <div class="result-foot"><span>{{ event.total_vendido|numero }} entradas al cierre</span><strong>&#36;{{ event.monto_ventas|numero }}</strong></div>
+    </section>
+    {% endif %}
+  {% else %}
+    <div class="section-heading">
+      <div><h2>Incidencias del evento</h2><p class="caption">El estado administrativo se guarda en MongoDB Atlas.</p></div>
+      {% if mongo_available and not doc and event.estado_comercial == 'OBSERVADO' %}
+      <form method="post" action="{{ url_for('create_incident') }}">
+        <input type="hidden" name="id_evento" value="{{ event.id_evento }}">
+        <input type="hidden" name="desde_evento" value="1">
+        <button class="primary">Registrar incidencia</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if doc %}
+    <div class="issue-grid">
+      {% set from_event = true %}
+      {% set official_status = event.estado_comercial %}
+      {% set official_reason = event.motivo %}
+      {% include "incident_card.html" %}
+    </div>
+    {% elif mongo_available %}
+    <div class="surface empty"><h2>Sin incidencias registradas</h2></div>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

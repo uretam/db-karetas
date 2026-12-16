@@ -1,0 +1,28 @@
+{% macro status(state) %}
+<span class="status {{ state or 'SIN_CIERRE' }}">{{ state or 'SIN CIERRE' }}</span>
+{% endmacro %}
+
+{% macro meter(event) %}
+<div class="meter{{ ' over' if event.entradas_vendidas > event.capacidad else '' }}" aria-hidden="true">
+  <i style="width: {{ [0, [100, event|aforo]|min]|max }}%"></i>
+</div>
+{% endmacro %}
+
+{% macro closing_table(categories) %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>Categoría</th><th class="money">Vendidas</th><th class="money">Ingresos</th></tr></thead>
+    <tbody>
+      {% for category in categories %}
+      <tr>
+        <td>{{ category.nombre_categoria }}</td>
+        <td class="money">{{ category.cantidad|numero }}</td>
+        <td class="money">&#36;{{ category.monto|numero }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3" class="empty">Sin ventas por categoría.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

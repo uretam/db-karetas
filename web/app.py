@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import oracledb
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
@@ -34,6 +34,11 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "solo-desarrollo-local")
 @app.template_filter("numero")
 def format_number(value):
     return format(value, ",").translate(str.maketrans(",.", ".,"))
+
+
+@app.template_filter("aforo")
+def occupancy(event):
+    return round(100 * event["entradas_vendidas"] / event["capacidad"])
 
 
 def oracle():
@@ -74,6 +79,30 @@ def query(sql, binds=None):
             return rows(cursor)
 
 
+EVENTS_SQL = """
+    SELECT e.id_evento, e.nombre_evento, e.artista_principal, e.genero_musical,
+           e.fecha, l.nombre_lugar, l.ciudad, l.capacidad,
+           NVL(v.entradas, 0) entradas_vendidas,
+           NVL(v.ingresos, 0) ingresos_registrados,
+           c.estado estado_comercial, c.motivo, c.monto_ventas,
+           c.total_vendido, c.total_categorias, c.fecha_proceso,
+           CASE
+               WHEN c.estado = 'CERRADO' THEN 'closed'
+               WHEN c.estado = 'OBSERVADO' THEN 'review'
+               WHEN e.fecha >= TRUNC(SYSDATE) THEN 'upcoming'
+               ELSE 'review'
+           END grupo_catalogo
+      FROM evento e JOIN lugar l ON l.id_lugar = e.id_lugar
+      LEFT JOIN (
+          SELECT b.id_evento, SUM(d.cantidad) entradas,
+                 SUM(d.cantidad * d.precio) ingresos
+            FROM detalleventa d JOIN boleto b ON b.id_boleto = d.id_boleto
+           GROUP BY b.id_evento
+      ) v ON v.id_evento = e.id_evento
+      LEFT JOIN cierre_evento c ON c.id_evento = e.id_evento
+"""
+
+
 def closure(event_id):
     result = query(
         """SELECT c.id_evento, e.nombre_evento, c.estado, c.total_vendido,
@@ -95,6 +124,12 @@ def event_id_from_form():
     return event_id
 
 
+def return_from_incident(event_id):
+    if event_id and request.form.get("desde_evento") == "1":
+        return redirect(url_for("event_detail", event_id=event_id, vista="incidencias"))
+    return redirect(url_for("incidents"))
+
+
 def friendly_error(exc):
     if isinstance(exc, oracledb.Error):
         detail = str(exc)
@@ -112,25 +147,73 @@ def friendly_error(exc):
 def events():
     try:
         events = query(
-            """SELECT e.id_evento, e.nombre_evento, e.artista_principal,
-                      e.fecha, l.nombre_lugar, l.ciudad, l.capacidad,
-                      NVL(v.entradas,0) entradas_vendidas,
-                      NVL(v.ingresos,0) ingresos_registrados,
-                      c.estado estado_comercial
-                 FROM evento e JOIN lugar l ON l.id_lugar=e.id_lugar
-                 LEFT JOIN (
-                     SELECT b.id_evento, SUM(d.cantidad) entradas,
-                            SUM(d.cantidad*d.precio) ingresos
-                       FROM detalleventa d JOIN boleto b ON b.id_boleto=d.id_boleto
-                      GROUP BY b.id_evento
-                 ) v ON v.id_evento=e.id_evento
-                 LEFT JOIN cierre_evento c ON c.id_evento=e.id_evento
-                ORDER BY e.fecha DESC"""
+            EVENTS_SQL + """
+            ORDER BY CASE
+                         WHEN c.estado = 'OBSERVADO' THEN 0
+                         WHEN c.estado = 'CERRADO' THEN 3
+                         WHEN e.fecha >= TRUNC(SYSDATE) THEN 2
+                         ELSE 1
+                     END,
+                     e.fecha, e.id_evento"""
         )
     except (oracledb.Error, RuntimeError) as exc:
         events = None
         flash(friendly_error(exc), "error")
     return render_template("events.html", events=events, section="events")
+
+
+@app.get("/eventos/<int:event_id>")
+def event_detail(event_id):
+    view = request.args.get("vista", "resumen")
+    if view not in ("resumen", "ventas", "incidencias"):
+        abort(404)
+
+    try:
+        result = query(EVENTS_SQL + " WHERE e.id_evento = :id", {"id": event_id})
+    except (oracledb.Error, RuntimeError) as exc:
+        flash(friendly_error(exc), "error")
+        return redirect(url_for("events"))
+    if not result:
+        abort(404)
+
+    event = result[0]
+    sales = None
+    closing_categories = None
+    doc = None
+    mongo_available = True
+    if view == "ventas":
+        try:
+            sales = query(
+                """SELECT cb.nombre_categoria, b.precio,
+                          NVL(SUM(d.cantidad), 0) cantidad,
+                          NVL(SUM(d.cantidad * d.precio), 0) monto
+                     FROM boleto b JOIN categoria_boleto cb ON cb.id_categoria = b.id_categoria
+                     LEFT JOIN detalleventa d ON d.id_boleto = b.id_boleto
+                    WHERE b.id_evento = :id
+                    GROUP BY b.id_categoria, cb.nombre_categoria, b.precio
+                    ORDER BY b.id_categoria""",
+                {"id": event_id},
+            )
+            if event["estado_comercial"]:
+                closing_categories = query(
+                    """SELECT cb.nombre_categoria, cc.cantidad, cc.monto
+                         FROM cierre_categoria cc JOIN categoria_boleto cb
+                           ON cb.id_categoria = cc.id_categoria
+                        WHERE cc.id_evento = :id ORDER BY cc.id_categoria""",
+                    {"id": event_id},
+                )
+        except (oracledb.Error, RuntimeError) as exc:
+            flash(friendly_error(exc), "error")
+    if view == "incidencias":
+        try:
+            doc = collection().find_one({"_id": event_id})
+        except (PyMongoError, RuntimeError) as exc:
+            mongo_available = False
+            flash(friendly_error(exc), "error")
+
+    return render_template("event_detail.html", event=event, view=view, sales=sales,
+                           closing_categories=closing_categories, doc=doc,
+                           mongo_available=mongo_available, section="events")
 
 
 @app.get("/cierres")
@@ -166,6 +249,7 @@ def closings():
 
 @app.post("/cierres/ejecutar")
 def run_closing():
+    event_id = None
     try:
         mode = request.form.get("mode")
         if mode not in ("individual", "masivo"):
@@ -188,6 +272,8 @@ def run_closing():
             flash("Ejecución de cierres pendientes completada en Oracle.", "ok")
     except (ValueError, RuntimeError, oracledb.Error) as exc:
         flash(friendly_error(exc), "error")
+    if event_id and request.form.get("desde_evento") == "1":
+        return redirect(url_for("event_detail", event_id=event_id))
     return redirect(url_for("closings"))
 
 
@@ -222,6 +308,7 @@ def incidents():
 
 @app.post("/incidencias")
 def create_incident():
+    event_id = None
     try:
         event_id = event_id_from_form()
         current = closure(event_id)
@@ -239,7 +326,7 @@ def create_incident():
         flash("Ya existe una ficha para ese cierre.", "error")
     except (ValueError, RuntimeError, oracledb.Error, PyMongoError) as exc:
         flash(friendly_error(exc), "error")
-    return redirect(url_for("incidents"))
+    return return_from_incident(event_id)
 
 
 @app.post("/incidencias/<int:event_id>/actualizar")
@@ -260,7 +347,7 @@ def update_incident(event_id):
         flash("Seguimiento actualizado en MongoDB Atlas.", "ok")
     except (ValueError, RuntimeError, PyMongoError) as exc:
         flash(friendly_error(exc), "error")
-    return redirect(url_for("incidents"))
+    return return_from_incident(event_id)
 
 
 @app.post("/incidencias/<int:event_id>/observaciones")
@@ -280,7 +367,7 @@ def add_note(event_id):
         flash("Observación agregada.", "ok")
     except (ValueError, RuntimeError, PyMongoError) as exc:
         flash(friendly_error(exc), "error")
-    return redirect(url_for("incidents"))
+    return return_from_incident(event_id)
 
 
 @app.post("/incidencias/<int:event_id>/eliminar")
@@ -292,7 +379,7 @@ def delete_incident(event_id):
         flash("Ficha eliminada de MongoDB Atlas.", "ok")
     except (ValueError, RuntimeError, PyMongoError) as exc:
         flash(friendly_error(exc), "error")
-    return redirect(url_for("incidents"))
+    return return_from_incident(event_id)
 
 
 if __name__ == "__main__":
