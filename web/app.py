@@ -31,6 +31,11 @@ app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "solo-desarrollo-local")
 
 
+@app.template_filter("numero")
+def format_number(value):
+    return format(value, ",").translate(str.maketrans(",.", ".,"))
+
+
 def oracle():
     required = ("ORACLE_USER", "ORACLE_PASSWORD", "ORACLE_DSN")
     missing = [name for name in required if not os.getenv(name)]
@@ -123,34 +128,40 @@ def events():
                 ORDER BY e.fecha DESC"""
         )
     except (oracledb.Error, RuntimeError) as exc:
-        events = []
+        events = None
         flash(friendly_error(exc), "error")
     return render_template("events.html", events=events, section="events")
 
 
 @app.get("/cierres")
 def closings():
+    events = []
+    by_event = {}
     try:
-        closings = query(
+        events = query(
+            """SELECT id_evento, nombre_evento FROM evento ORDER BY id_evento"""
+        )
+        results = query(
             """SELECT c.id_evento, e.nombre_evento, c.estado, c.total_vendido,
-                      c.monto_ventas, c.total_categorias, c.motivo, c.fecha_proceso
-                 FROM cierre_evento c JOIN evento e ON e.id_evento=c.id_evento
-                ORDER BY c.id_evento"""
+                      c.monto_ventas, c.total_categorias, c.motivo, c.fecha_proceso,
+                      cc.id_categoria, cb.nombre_categoria, cc.cantidad, cc.monto
+                 FROM cierre_evento c JOIN evento e ON e.id_evento = c.id_evento
+                 LEFT JOIN cierre_categoria cc ON cc.id_evento = c.id_evento
+                 LEFT JOIN categoria_boleto cb ON cb.id_categoria = cc.id_categoria
+                ORDER BY c.id_evento, cc.id_categoria"""
         )
-        categories = query(
-            """SELECT cc.id_evento, cb.nombre_categoria, cc.cantidad, cc.monto
-                 FROM cierre_categoria cc JOIN categoria_boleto cb
-                   ON cb.id_categoria=cc.id_categoria
-                ORDER BY cc.id_evento, cc.id_categoria"""
-        )
-        by_event = {}
-        for row in categories:
-            by_event.setdefault(row["id_evento"], []).append(row)
+        closings = {}
+        for row in results:
+            event_id = row["id_evento"]
+            closings.setdefault(event_id, row)
+            if row.get("id_categoria") is not None:
+                by_event.setdefault(event_id, []).append(row)
+        closings = list(closings.values())
     except (oracledb.Error, RuntimeError) as exc:
-        closings, by_event = [], {}
+        closings = None
         flash(friendly_error(exc), "error")
-    return render_template("closings.html", closings=closings, by_event=by_event,
-                           section="closings")
+    return render_template("closings.html", events=events, closings=closings,
+                           by_event=by_event, section="closings")
 
 
 @app.post("/cierres/ejecutar")
@@ -171,7 +182,10 @@ def run_closing():
             except Exception:
                 connection.rollback()
                 raise
-        flash("Cierre ejecutado por PL/SQL en Oracle.", "ok")
+        if mode == "individual":
+            flash(f"Cierre del evento #{event_id} procesado en Oracle.", "ok")
+        else:
+            flash("Ejecución de cierres pendientes completada en Oracle.", "ok")
     except (ValueError, RuntimeError, oracledb.Error) as exc:
         flash(friendly_error(exc), "error")
     return redirect(url_for("closings"))
@@ -179,24 +193,31 @@ def run_closing():
 
 @app.get("/incidencias")
 def incidents():
+    official = None
     try:
-        observed = query(
-            """SELECT c.id_evento, e.nombre_evento, c.estado, c.motivo
-                 FROM cierre_evento c JOIN evento e ON e.id_evento=c.id_evento
-                WHERE c.estado='OBSERVADO' ORDER BY c.id_evento"""
-        )
-        docs = list(collection().find().sort("_id", 1))
         official = {row["id_evento"]: row for row in query(
             """SELECT c.id_evento, e.nombre_evento, c.estado, c.motivo
-                 FROM cierre_evento c JOIN evento e ON e.id_evento=c.id_evento"""
+                 FROM cierre_evento c JOIN evento e ON e.id_evento = c.id_evento
+                ORDER BY c.id_evento"""
         )}
-        for doc in docs:
-            doc["oracle"] = official.get(doc["_id"])
-    except (oracledb.Error, PyMongoError, RuntimeError) as exc:
-        observed, docs = [], []
+    except (oracledb.Error, RuntimeError) as exc:
         flash(friendly_error(exc), "error")
+
+    try:
+        docs = list(collection().find().sort("_id", 1))
+        for doc in docs:
+            doc["oracle"] = official.get(doc["_id"]) if official is not None else None
+    except (PyMongoError, RuntimeError) as exc:
+        docs = None
+        flash(friendly_error(exc), "error")
+
+    tracked = {doc["_id"] for doc in docs or []}
+    observed = [
+        row for event_id, row in (official or {}).items()
+        if row["estado"] == "OBSERVADO" and event_id not in tracked
+    ]
     return render_template("incidents.html", observed=observed, docs=docs,
-                           section="incidents")
+                           oracle_available=official is not None, section="incidents")
 
 
 @app.post("/incidencias")

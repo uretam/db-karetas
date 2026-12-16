@@ -1,21 +1,41 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="title"><div><p class="eyebrow">Oracle · catálogo y ventas</p><h1>Eventos</h1></div><span class="count">{{ events|length }} conciertos</span></div>
-<p class="hint">Entradas e ingresos registrados en Oracle. El estado comercial corresponde al último cierre PL/SQL.</p>
-<div class="table-scroll"><table>
-  <thead><tr><th>Concierto</th><th>Fecha</th><th>Recinto</th><th>Capacidad</th><th>Vendidas</th><th>Ingresos</th><th>Estado comercial</th></tr></thead>
-  <tbody>
-  {% for e in events %}
-  <tr>
-    <td><strong>{{ e.nombre_evento }}</strong><small>{{ e.artista_principal }} · #{{ e.id_evento }}</small></td>
-    <td>{{ e.fecha.strftime('%d-%m-%Y') }}</td>
-    <td>{{ e.nombre_lugar }}<small>{{ e.ciudad }}</small></td>
-    <td class="num">{{ "{:,}".format(e.capacidad)|replace(",", ".") }}</td>
-    <td class="num">{{ "{:,}".format(e.entradas_vendidas)|replace(",", ".") }}</td>
-    <td class="num">&#36;{{ "{:,}".format(e.ingresos_registrados)|replace(",", ".") }}</td>
-    <td><span class="badge {{ (e.estado_comercial or 'SIN_CIERRE')|lower }}">{{ e.estado_comercial or 'SIN CIERRE' }}</span></td>
-  </tr>
-  {% else %}<tr><td colspan="7">No hay eventos disponibles.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
+<section id="eventos">
+  <div class="heading">
+    <div>
+      <p class="eyebrow">Oracle · catálogo</p>
+      <h1>Eventos</h1>
+      <p class="sub">Conciertos, recintos, capacidad y ventas registradas en Oracle.</p>
+    </div>
+    {% if events is not none %}<span class="pill">{{ events|length }} conciertos</span>{% endif %}
+  </div>
+  {% if events is not none %}
+  <div class="table-box">
+    <table>
+      <thead>
+        <tr>
+          <th>Concierto</th><th>Fecha</th><th>Recinto</th>
+          <th class="num">Capacidad</th><th class="num">Vendidas</th>
+          <th class="num">Ingresos</th><th>Estado comercial</th>
+        </tr>
+      </thead>
+      <tbody id="event-list">
+      {% for event in events %}
+        <tr>
+          <td><strong>{{ event.nombre_evento }}</strong><small>{{ event.artista_principal }} · #{{ event.id_evento }}</small></td>
+          <td>{{ event.fecha.strftime('%d-%m-%Y') }}</td>
+          <td>{{ event.nombre_lugar }}<small>{{ event.ciudad }}</small></td>
+          <td class="num">{{ event.capacidad|numero }}</td>
+          <td class="num">{{ event.entradas_vendidas|numero }}</td>
+          <td class="num">${{ event.ingresos_registrados|numero }}</td>
+          <td><span class="badge {{ event.estado_comercial|lower if event.estado_comercial else '' }}">{{ event.estado_comercial or 'SIN CIERRE' }}</span></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7">No hay eventos registrados.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

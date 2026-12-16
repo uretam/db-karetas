@@ -8,20 +8,21 @@
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body>
-  <header><div class="wrap header">
-    <div><strong>KARETAS</strong><span class="subtitle">Cierres comerciales</span></div>
-    <nav aria-label="Principal">
-      <a href="{{ url_for('events') }}" {% if section == 'events' %}aria-current="page"{% endif %}>Eventos</a>
-      <a href="{{ url_for('closings') }}" {% if section == 'closings' %}aria-current="page"{% endif %}>Cierres comerciales</a>
-      <a href="{{ url_for('incidents') }}" {% if section == 'incidents' %}aria-current="page"{% endif %}>Seguimiento</a>
-    </nav>
-  </div></header>
+  <header>
+    <div class="wrap top">
+      <div class="brand">KARETAS<small>Panel de administración</small></div>
+      <nav aria-label="Secciones">
+        <a href="{{ url_for('events') }}" {% if section == 'events' %}aria-current="page"{% endif %}>Eventos</a>
+        <a href="{{ url_for('closings') }}" {% if section == 'closings' %}aria-current="page"{% endif %}>Cierres comerciales</a>
+        <a href="{{ url_for('incidents') }}" {% if section == 'incidents' %}aria-current="page"{% endif %}>Seguimiento</a>
+      </nav>
+    </div>
+  </header>
   <main class="wrap">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="notice {{ category }}" role="alert">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
-</body></html>
+</body>
+</html>
